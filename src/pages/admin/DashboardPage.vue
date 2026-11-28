@@ -1,10 +1,12 @@
 <script setup>
 import { computed, ref } from "vue";
+import DateButton from "./Date.vue";
+import ExportButton from "./Export.vue";
+import Neworder from "./Neworder.vue";
 import {
   Armchair,
   BadgeDollarSign,
   Bell,
-  CalendarDays,
   ChartNoAxesCombined,
   ChefHat,
   ChevronDown,
@@ -12,12 +14,10 @@ import {
   ChevronRight,
   Clock3,
   CookingPot,
-  Download,
   FileText,
   LayoutDashboard,
   Menu,
   MoreHorizontal,
-  Plus,
   ReceiptText,
   Search,
   ShieldCheck,
@@ -32,6 +32,7 @@ import {
 const sidebarOpen = ref(false);
 const search = ref("");
 const orderFilter = ref("All orders");
+const selectedDate = ref("");
 
 const operationLinks = [
   { label: "Dashboard", icon: LayoutDashboard, active: true },
@@ -77,7 +78,7 @@ const diningZones = [
   },
 ];
 
-const orders = [
+const orders = ref([
   {
     id: "#ORD-1094",
     table: "T-02 Main",
@@ -128,12 +129,12 @@ const orders = [
     status: "Settled",
     total: "$590.00",
   },
-];
+]);
 
 const visibleOrders = computed(() => {
   const query = search.value.trim().toLowerCase();
 
-  return orders.filter((order) => {
+  return orders.value.filter((order) => {
     const matchesQuery =
       !query ||
       [order.id, order.table, order.party, order.items, order.status].some(
@@ -149,6 +150,28 @@ const visibleOrders = computed(() => {
     return matchesQuery && matchesFilter;
   });
 });
+
+function addOrder({ table, guests, items, total }) {
+  const nextOrderNumber =
+    Math.max(
+      0,
+      ...orders.value.map((order) => Number(order.id.replace(/\D/g, ""))),
+    ) + 1;
+
+  orders.value.unshift({
+    id: `#ORD-${nextOrderNumber}`,
+    table,
+    party: `${guests} guests`,
+    items,
+    elapsed: "0m",
+    minutes: 0,
+    status: "Pending",
+    total: `$${Number(total).toFixed(2)}`,
+  });
+
+  search.value = "";
+  orderFilter.value = "All orders";
+}
 
 function statusClass(status) {
   return {
@@ -331,27 +354,9 @@ function statusDotClass(status) {
           </div>
 
           <div class="flex flex-wrap items-center gap-2">
-            <button
-              type="button"
-              class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
-            >
-              <CalendarDays :size="14" class="text-slate-500" />
-              Today, Oct 24
-            </button>
-            <button
-              type="button"
-              class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-semibold text-slate-700 shadow-sm hover:bg-slate-50"
-            >
-              <Download :size="14" class="text-slate-500" />
-              Export
-            </button>
-            <button
-              type="button"
-              class="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-emerald-900"
-            >
-              <Plus :size="15" />
-              New Order
-            </button>
+            <DateButton v-model="selectedDate" />
+            <ExportButton :orders="visibleOrders" :selected-date="selectedDate" />
+            <Neworder @create="addOrder" />
           </div>
         </section>
 
@@ -642,5 +647,6 @@ function statusDotClass(status) {
         </section>
       </div>
     </main>
+
   </div>
 </template>
