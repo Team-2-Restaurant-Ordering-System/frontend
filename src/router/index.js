@@ -10,7 +10,7 @@ const routes = [
   {
     path: '/admin',
     name: 'AdminDashboard',
-    component: () => import('../pages/admin/DashboardPage.vue')
+    component: () => import('../pages/admin/Dashbord/DashboardPage.vue')
   },
   {
     path: '/preview',
