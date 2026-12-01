@@ -37,8 +37,8 @@ const operationLinks = [
   { label: "Dashboard", icon: LayoutDashboard, active: true },
   { label: "Restaurant Tables", icon: CookingPot },
   { label: "Dining Sessions", icon: Armchair },
-  { label: "Orders", icon: ReceiptText },
-  { label: "Kitchen & Bar", icon: UtensilsCrossed },
+  { label: "Orders", icon: ReceiptText, to: "/admin/orders" },
+  { label: "Kitchen & Bar", icon: UtensilsCrossed, to: "/admin/kitchen-bar" },
   { label: "Billing & Cashier", icon: WalletCards },
 ];
 
@@ -264,10 +264,12 @@ function statusDotClass(status) {
               Operations
             </p>
             <div class="space-y-1">
-              <button
+              <component
+                :is="item.to ? 'router-link' : 'button'"
                 v-for="item in operationLinks"
                 :key="item.label"
                 type="button"
+                :to="item.to"
                 class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition"
                 :class="
                   item.active
@@ -277,7 +279,7 @@ function statusDotClass(status) {
               >
                 <component :is="item.icon" :size="18" />
                 <span>{{ item.label }}</span>
-              </button>
+              </component>
             </div>
           </div>
 
