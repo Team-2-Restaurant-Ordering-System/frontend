@@ -4,6 +4,7 @@ import DateButton from "./Date.vue";
 import ExportButton from "./Export.vue";
 import Neworder from "./Neworder.vue";
 import Notifications from "./Notifications.vue";
+import Profile from "./Profile.vue";
 import {
   Armchair,
   BadgeDollarSign,
@@ -276,17 +277,7 @@ function statusDotClass(status) {
 
         <div class="h-6 w-px bg-slate-200"></div>
 
-        <!-- User Profile Pill -->
-        <div class="flex items-center gap-2.5">
-          <div class="grid size-8 place-items-center rounded-full bg-gradient-to-tr from-emerald-700 to-teal-500 text-xs font-bold text-white shadow-sm">
-            MV
-          </div>
-          <div class="hidden text-left sm:block">
-            <p class="text-xs font-bold text-slate-800">Marcus Vance</p>
-            <p class="text-[11px] text-slate-500">Head Floor Manager</p>
-          </div>
-          <ChevronDown :size="14" class="hidden text-slate-400 sm:block" />
-        </div>
+        <Profile />
       </div>
     </header>
 
