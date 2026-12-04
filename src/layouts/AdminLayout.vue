@@ -29,11 +29,11 @@ const operationLinks = [
   { label: 'Dining Sessions', icon: Armchair, to: '/admin/sessions' },
   { label: 'Orders', icon: ReceiptText, to: '/admin/orders' },
   { label: 'Kitchen & Bar', icon: UtensilsCrossed, to: '/admin/kitchen-bar' },
-  { label: 'Billing & Cashier', icon: WalletCards, to: null }
+  { label: 'Billing & Cashier', icon: WalletCards, to: '/admin/billing' }
 ]
 
 const managementLinks = [
-  { label: 'Menu Management', icon: ChefHat },
+  { label: 'Menu Management', icon: ChefHat, to: '/admin/menu-management' },
   { label: 'Staff Management', icon: Users },
   { label: 'Roles & Permissions', icon: ShieldCheck },
   { label: 'Reports', icon: ChartNoAxesCombined },
@@ -174,16 +174,30 @@ function isActive(to) {
               Management
             </p>
             <div class="space-y-1">
-              <button
-                v-for="item in managementLinks"
-                :key="item.label"
-                type="button"
-                class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              >
-                <component :is="item.icon" :size="18" />
-                <span class="flex-1 text-left">{{ item.label }}</span>
-                <ChevronDown v-if="item.label === 'Menu Management'" :size="14" class="text-slate-400" />
-              </button>
+              <template v-for="item in managementLinks" :key="item.label">
+                <router-link
+                  v-if="item.to"
+                  :to="item.to"
+                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition"
+                  :class="
+                    isActive(item.to)
+                      ? 'bg-emerald-800 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  "
+                  @click="sidebarOpen = false"
+                >
+                  <component :is="item.icon" :size="18" />
+                  <span class="flex-1 text-left">{{ item.label }}</span>
+                </router-link>
+                <button
+                  v-else
+                  type="button"
+                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                >
+                  <component :is="item.icon" :size="18" />
+                  <span class="flex-1 text-left">{{ item.label }}</span>
+                </button>
+              </template>
             </div>
           </div>
         </nav>

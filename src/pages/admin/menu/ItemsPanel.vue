@@ -1,0 +1,151 @@
+<script setup>
+import { computed, ref } from 'vue'
+import { Pencil, Plus, Search, Trash2, UtensilsCrossed } from '@lucide/vue'
+import { useMenuStore } from '../../../composables/useMenuStore.js'
+import { formatMoney } from '../../../utils/format.js'
+import ModalDialog from '../../../components/admin/ModalDialog.vue'
+import ConfirmDialog from '../../../components/admin/ConfirmDialog.vue'
+import ItemForm from './ItemForm.vue'
+
+// v-model:category-filter lets the Categories tab jump here with a filter applied.
+const categoryFilter = defineModel('categoryFilter', { type: String, default: 'all' })
+
+const store = useMenuStore()
+const search = ref('')
+const modal = ref(null) // { type: 'add' | 'edit' | 'delete', item? }
+const close = () => (modal.value = null)
+
+const catName = (id) => store.state.categories.find((c) => c.id === id)?.name ?? '—'
+
+const filtered = computed(() => {
+  const q = search.value.trim().toLowerCase()
+  return store.state.items.filter(
+    (i) =>
+      (categoryFilter.value === 'all' || i.categoryId === categoryFilter.value) &&
+      (!q || i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)),
+  )
+})
+</script>
+
+<template>
+  <section class="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
+    <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between sm:p-5">
+      <div>
+        <h2 class="text-base font-bold text-slate-900">Menu Items</h2>
+        <p class="text-xs text-slate-500">{{ filtered.length }} item(s) shown</p>
+      </div>
+
+      <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+        <div class="relative w-full sm:w-56">
+          <Search :size="15" class="absolute left-3 top-2.5 text-slate-400" />
+          <input
+            v-model="search"
+            type="search"
+            placeholder="Search items..."
+            class="w-full rounded-lg border border-slate-200 bg-slate-50/50 py-1.5 pl-9 pr-3 text-xs placeholder-slate-400 focus:border-emerald-600 focus:bg-white focus:outline-none"
+          />
+        </div>
+        <select
+          v-model="categoryFilter"
+          aria-label="Filter by category"
+          class="rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs focus:border-emerald-600 focus:outline-none"
+        >
+          <option value="all">All categories</option>
+          <option v-for="c in store.state.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+        </select>
+        <button
+          type="button"
+          class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-900"
+          @click="modal = { type: 'add' }"
+        >
+          <Plus :size="15" /> Add item
+        </button>
+      </div>
+    </div>
+
+    <div class="w-full overflow-x-auto">
+      <table class="w-full min-w-[720px] text-left text-xs">
+        <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
+          <tr>
+            <th class="py-3 pl-5 pr-3">Item</th>
+            <th class="px-3 py-3">Category</th>
+            <th class="px-3 py-3 text-right">Price</th>
+            <th class="px-3 py-3">Status</th>
+            <th class="py-3 pl-3 pr-5 text-right">Actions</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-slate-100">
+          <tr v-for="i in filtered" :key="i.id" class="transition hover:bg-slate-50/80">
+            <td class="py-3 pl-5 pr-3">
+              <div class="flex items-center gap-3">
+                <img v-if="i.imageUrl" :src="i.imageUrl" alt="" class="size-10 rounded-lg object-cover" />
+                <div v-else class="grid size-10 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
+                  <UtensilsCrossed :size="16" />
+                </div>
+                <div class="min-w-0">
+                  <p class="font-semibold text-slate-900">{{ i.name }}</p>
+                  <p v-if="i.description" class="max-w-[260px] truncate text-[11px] text-slate-400">{{ i.description }}</p>
+                </div>
+              </div>
+            </td>
+            <td class="whitespace-nowrap px-3 text-slate-600">{{ catName(i.categoryId) }}</td>
+            <td class="whitespace-nowrap px-3 text-right font-bold text-slate-900">{{ formatMoney(i.price) }}</td>
+            <td class="px-3">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
+                :class="i.available ? 'border-emerald-200/60 bg-emerald-50 text-emerald-700' : 'border-rose-200/60 bg-rose-50 text-rose-700'"
+                title="Click to toggle availability"
+                @click="store.toggleAvailability(i.id)"
+              >
+                <span class="size-1.5 rounded-full" :class="i.available ? 'bg-emerald-500' : 'bg-rose-500'"></span>
+                {{ i.available ? 'Available' : 'Sold out' }}
+              </button>
+            </td>
+            <td class="whitespace-nowrap py-3 pl-3 pr-5 text-right">
+              <button type="button" class="inline-grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700" :aria-label="`Edit ${i.name}`" @click="modal = { type: 'edit', item: i }">
+                <Pencil :size="14" />
+              </button>
+              <button type="button" class="inline-grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-rose-50 hover:text-rose-600" :aria-label="`Delete ${i.name}`" @click="modal = { type: 'delete', item: i }">
+                <Trash2 :size="14" />
+              </button>
+            </td>
+          </tr>
+
+          <tr v-if="filtered.length === 0">
+            <td colspan="5" class="py-12 text-center text-slate-400">
+              <UtensilsCrossed :size="24" class="mx-auto mb-2 text-slate-300" />
+              No items found.
+            </td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <ModalDialog v-if="modal?.type === 'add'" title="Add menu item" @close="close">
+      <ItemForm
+        :categories="store.state.categories"
+        :default-category-id="categoryFilter !== 'all' ? categoryFilter : ''"
+        @cancel="close"
+        @submit="(d) => { store.addItem(d); close() }"
+      />
+    </ModalDialog>
+
+    <ModalDialog v-if="modal?.type === 'edit'" title="Edit menu item" @close="close">
+      <ItemForm
+        :initial="modal.item"
+        :categories="store.state.categories"
+        @cancel="close"
+        @submit="(d) => { store.updateItem(modal.item.id, d); close() }"
+      />
+    </ModalDialog>
+
+    <ConfirmDialog
+      v-if="modal?.type === 'delete'"
+      title="Delete item"
+      :message="`Delete &quot;${modal.item.name}&quot;? This cannot be undone.`"
+      @cancel="close"
+      @confirm="() => { store.deleteItem(modal.item.id); close() }"
+    />
+  </section>
+</template>

@@ -20,8 +20,8 @@ const orders = ref([
 
 const operationLinks = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/admin' },
-  { label: 'Restaurant Tables', icon: CookingPot },
-  { label: 'Dining Sessions', icon: Armchair },
+  { label: 'Restaurant Tables', icon: CookingPot, to: '/admin/tables' },
+  { label: 'Dining Sessions', icon: Armchair, to: '/admin/sessions' },
   { label: 'Orders', icon: ReceiptText, to: '/admin/orders' },
   { label: 'Kitchen & Bar', icon: UtensilsCrossed, to: '/admin/kitchen-bar', active: true },
   { label: 'Billing & Cashier', icon: WalletCards },
