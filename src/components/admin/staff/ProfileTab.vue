@@ -1,5 +1,18 @@
 <script setup>
-import { CircleCheck, Clock3, Mail, Save, ShieldCheck } from '@lucide/vue'
+import { ref } from 'vue'
+import {
+  BadgeCheck,
+  Building2,
+  CalendarDays,
+  CircleCheck,
+  Clock3,
+  KeyRound,
+  Mail,
+  MonitorCheck,
+  Phone,
+  Save,
+  ShieldCheck
+} from '@lucide/vue'
 
 const props = defineProps({
   profile: { type: Object, required: true },
@@ -7,24 +20,247 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:profile', 'save'])
 
+const twoFactorEnabled = ref(true)
+const emailAlertsEnabled = ref(true)
+const passwordSaved = ref(false)
+const passwordForm = ref({
+  current: '',
+  next: '',
+  confirm: '',
+})
+const passwordError = ref('')
+
 function update(field, value) {
   emit('update:profile', { ...props.profile, [field]: value })
+}
+
+function submitPassword() {
+  passwordError.value = ''
+  if (!passwordForm.value.current || !passwordForm.value.next) {
+    passwordError.value = 'Please enter your current and new password.'
+    return
+  }
+  if (passwordForm.value.next !== passwordForm.value.confirm) {
+    passwordError.value = 'New passwords do not match.'
+    return
+  }
+  passwordForm.value = { current: '', next: '', confirm: '' }
+  passwordSaved.value = true
+  setTimeout(() => {
+    passwordSaved.value = false
+  }, 2500)
 }
 </script>
 
 <template>
-  <section class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_300px]">
-    <form class="rounded-xl border border-slate-200 bg-white p-5 shadow-sm sm:p-6" @submit.prevent="emit('save')">
-      <div class="mb-5 border-b border-slate-100 pb-4"><h2 class="font-bold text-slate-900">Admin profile</h2><p class="mt-1 text-xs text-slate-500">Update your account information and contact details.</p></div>
-      <div class="mb-6 flex items-center gap-4"><span class="grid size-14 place-items-center rounded-full bg-emerald-100 text-lg font-bold text-emerald-800">MV</span><div><p class="font-semibold text-slate-800">{{ profile.name }}</p><p class="mt-1 text-xs text-slate-500">Administrator account</p></div></div>
-      <div class="grid gap-4 sm:grid-cols-2">
-        <label class="text-xs font-semibold text-slate-700">Full name<input :value="profile.name" required class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-emerald-600" @input="update('name', $event.target.value)" /></label>
-        <label class="text-xs font-semibold text-slate-700">Job title<input :value="profile.title" required class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-emerald-600" @input="update('title', $event.target.value)" /></label>
-        <label class="text-xs font-semibold text-slate-700">Email address<input :value="profile.email" type="email" required class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-emerald-600" @input="update('email', $event.target.value)" /></label>
-        <label class="text-xs font-semibold text-slate-700">Phone number<input :value="profile.phone" type="tel" class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2.5 text-sm font-normal outline-none focus:border-emerald-600" @input="update('phone', $event.target.value)" /></label>
+  <div class="space-y-6">
+    <!-- Hero Profile Card -->
+    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
+      <div class="h-24 bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700"></div>
+      <div class="px-6 pb-6">
+        <div class="-mt-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div class="flex items-end gap-4">
+            <div class="grid size-20 shrink-0 place-items-center rounded-2xl border-4 border-white bg-gradient-to-tr from-emerald-700 to-teal-500 text-2xl font-bold text-white shadow-md">
+              MV
+            </div>
+            <div class="pb-1">
+              <div class="flex flex-wrap items-center gap-2">
+                <h2 class="text-xl font-bold text-slate-900">{{ profile.name }}</h2>
+                <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                  <BadgeCheck :size="13" />
+                  Super Admin
+                </span>
+              </div>
+              <p class="mt-0.5 text-xs text-slate-500">{{ profile.title }} · {{ profile.email }}</p>
+            </div>
+          </div>
+
+          <div class="flex flex-wrap gap-2 text-xs">
+            <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
+              <Building2 :size="13" class="text-slate-400" />
+              Main Flagship
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
+              <MonitorCheck :size="13" class="text-emerald-600" />
+              All 8 POS Terminals
+            </span>
+            <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
+              <CalendarDays :size="13" class="text-slate-400" />
+              Joined Jan 2024
+            </span>
+          </div>
+        </div>
       </div>
-      <div class="mt-6 flex items-center justify-between border-t border-slate-100 pt-4"><p v-if="!changed" class="text-[11px] text-slate-500">Your profile is up to date.</p><p v-else class="text-[11px] text-amber-700">You have unsaved changes.</p><button type="submit" class="inline-flex items-center gap-2 rounded-lg px-3.5 py-2 text-xs font-semibold text-white" :class="changed ? 'bg-emerald-800 hover:bg-emerald-900' : 'bg-slate-400'" :disabled="!changed"><Save :size="14" /> Save changes</button></div>
-    </form>
-    <aside class="h-fit rounded-xl border border-slate-200 bg-white p-5 shadow-sm"><div class="mb-4 grid size-9 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><ShieldCheck :size="17" /></div><h2 class="text-sm font-bold text-slate-900">Account security</h2><p class="mt-1 text-xs leading-relaxed text-slate-500">Your administrator role has full access to restaurant operations and team settings.</p><div class="mt-4 space-y-3 border-t border-slate-100 pt-4 text-xs"><p class="flex items-center gap-2 text-slate-600"><CircleCheck :size="14" class="text-emerald-600" /> Two-step verification enabled</p><p class="flex items-center gap-2 text-slate-600"><Mail :size="14" class="text-slate-400" /> Email verified</p><p class="flex items-center gap-2 text-slate-600"><Clock3 :size="14" class="text-slate-400" /> Last sign in: Today, 9:42 AM</p></div></aside>
-  </section>
+    </section>
+
+    <!-- Main Two-Column Grid -->
+    <section class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
+      <!-- Left: Personal & Contact Form + Password -->
+      <div class="space-y-6">
+        <form class="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6" @submit.prevent="emit('save')">
+          <div class="mb-5 border-b border-slate-100 pb-4">
+            <h3 class="text-base font-bold text-slate-900">Personal &amp; Contact Information</h3>
+            <p class="mt-0.5 text-xs text-slate-500">Keep your floor manager details and contact channels current.</p>
+          </div>
+
+          <div class="grid gap-4 sm:grid-cols-2">
+            <label class="text-xs font-semibold text-slate-700">
+              Full Name
+              <input
+                :value="profile.name"
+                required
+                class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-emerald-600"
+                @input="update('name', $event.target.value)"
+              />
+            </label>
+
+            <label class="text-xs font-semibold text-slate-700">
+              Job Title
+              <input
+                :value="profile.title"
+                required
+                class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal text-slate-900 outline-none focus:border-emerald-600"
+                @input="update('title', $event.target.value)"
+              />
+            </label>
+
+            <label class="text-xs font-semibold text-slate-700">
+              Email Address
+              <div class="relative mt-1.5">
+                <Mail :size="14" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  :value="profile.email"
+                  type="email"
+                  required
+                  class="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm font-normal text-slate-900 outline-none focus:border-emerald-600"
+                  @input="update('email', $event.target.value)"
+                />
+              </div>
+            </label>
+
+            <label class="text-xs font-semibold text-slate-700">
+              Phone Number
+              <div class="relative mt-1.5">
+                <Phone :size="14" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+                <input
+                  :value="profile.phone"
+                  type="tel"
+                  class="w-full rounded-lg border border-slate-200 py-2 pl-9 pr-3 text-sm font-normal text-slate-900 outline-none focus:border-emerald-600"
+                  @input="update('phone', $event.target.value)"
+                />
+              </div>
+            </label>
+          </div>
+
+          <div class="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
+            <p v-if="!changed" class="text-xs text-slate-400">Your profile is up to date.</p>
+            <p v-else class="text-xs font-medium text-amber-700">You have unsaved changes.</p>
+
+            <button
+              type="submit"
+              class="btn-3d-primary"
+              :disabled="!changed"
+            >
+              <Save :size="14" />
+              Save Profile
+            </button>
+          </div>
+        </form>
+
+        <!-- Change Password Card -->
+        <form class="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6" @submit.prevent="submitPassword">
+          <div class="mb-4 flex items-center justify-between border-b border-slate-100 pb-4">
+            <div>
+              <h3 class="flex items-center gap-2 text-base font-bold text-slate-900">
+                <KeyRound :size="16" class="text-emerald-700" />
+                Update Password
+              </h3>
+              <p class="mt-0.5 text-xs text-slate-500">Use a strong password for your administrator account.</p>
+            </div>
+            <span v-if="passwordSaved" class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
+              Password updated
+            </span>
+          </div>
+
+          <p v-if="passwordError" class="mb-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            {{ passwordError }}
+          </p>
+
+          <div class="grid gap-4 sm:grid-cols-3">
+            <label class="text-xs font-semibold text-slate-700">
+              Current Password
+              <input
+                v-model="passwordForm.current"
+                type="password"
+                placeholder="••••••••"
+                class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600"
+              />
+            </label>
+            <label class="text-xs font-semibold text-slate-700">
+              New Password
+              <input
+                v-model="passwordForm.next"
+                type="password"
+                placeholder="••••••••"
+                class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600"
+              />
+            </label>
+            <label class="text-xs font-semibold text-slate-700">
+              Confirm Password
+              <input
+                v-model="passwordForm.confirm"
+                type="password"
+                placeholder="••••••••"
+                class="mt-1.5 w-full rounded-lg border border-slate-200 px-3 py-2 text-sm font-normal outline-none focus:border-emerald-600"
+              />
+            </label>
+          </div>
+
+          <div class="mt-4 flex justify-end">
+            <button
+              type="submit"
+              class="btn-3d-secondary"
+            >
+              Change Password
+            </button>
+          </div>
+        </form>
+      </div>
+
+      <!-- Right: Account Security & Preferences -->
+      <aside class="space-y-5">
+        <div class="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs">
+          <div class="mb-3 grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
+            <ShieldCheck :size="18" />
+          </div>
+          <h3 class="text-sm font-bold text-slate-900">Account Security</h3>
+          <p class="mt-1 text-xs leading-relaxed text-slate-500">
+            Your administrator role has full access to floor operations, billing, and team settings.
+          </p>
+
+          <div class="mt-4 space-y-3 border-t border-slate-100 pt-4 text-xs">
+            <label class="flex cursor-pointer items-center justify-between">
+              <span class="font-medium text-slate-700">Two-step verification</span>
+              <input v-model="twoFactorEnabled" type="checkbox" class="size-4 accent-emerald-700" />
+            </label>
+            <label class="flex cursor-pointer items-center justify-between">
+              <span class="font-medium text-slate-700">Security email alerts</span>
+              <input v-model="emailAlertsEnabled" type="checkbox" class="size-4 accent-emerald-700" />
+            </label>
+          </div>
+
+          <div class="mt-4 space-y-2.5 border-t border-slate-100 pt-4 text-xs">
+            <p class="flex items-center gap-2 text-slate-700">
+              <CircleCheck :size="14" class="text-emerald-600" />
+              Email verified
+            </p>
+            <p class="flex items-center gap-2 text-slate-500">
+              <Clock3 :size="14" class="text-slate-400" />
+              Last sign in: Today, 9:42 AM
+            </p>
+          </div>
+        </div>
+      </aside>
+    </section>
+  </div>
 </template>

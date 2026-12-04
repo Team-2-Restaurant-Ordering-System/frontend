@@ -24,6 +24,11 @@ const routes = [
     component: () => import('../pages/admin/StaffAdministrationPage.vue')
   },
   {
+    path: '/admin/settings',
+    name: 'AdminSettings',
+    component: () => import('../pages/admin/SettingsPage.vue')
+  },
+  {
     path: '/preview',
     name: 'Preview',
     component: () => import('../pages/preview/PreviewPage.vue')

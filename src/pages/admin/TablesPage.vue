@@ -261,17 +261,17 @@ function sessionTotal(session) {
         </h1>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2.5">
         <router-link
           to="/admin/sessions"
-          class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+          class="btn-3d-secondary"
         >
           <Armchair :size="14" class="text-emerald-700" />
           Dining Sessions
         </router-link>
         <button
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-900"
+          class="btn-3d-primary"
           @click="openAddModal"
         >
           <Plus :size="15" />
@@ -483,7 +483,7 @@ function sessionTotal(session) {
             <button
               v-if="getSessionForTable(table.id)"
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-900"
+              class="btn-3d-primary !px-3 !py-1.5"
               @click="activeDrawerSessionId = getSessionForTable(table.id).id"
             >
               <Sparkles :size="13" />
@@ -493,7 +493,7 @@ function sessionTotal(session) {
             <button
               v-else-if="table.status === 'Available' || table.status === 'Reserved'"
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-emerald-900"
+              class="btn-3d-primary !px-3 !py-1.5"
               @click="openSeatModal(table)"
             >
               <UserPlus :size="13" />

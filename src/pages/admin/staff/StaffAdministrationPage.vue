@@ -1,6 +1,14 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import {
+  Activity,
+  Bell,
+  ChartNoAxesCombined,
+  CircleUser,
+  ShieldCheck,
+  Users
+} from '@lucide/vue'
 import StaffTab from '../../../components/admin/staff/StaffTab.vue'
 import RolesTab from '../../../components/admin/staff/RolesTab.vue'
 import ReportsTab from '../../../components/admin/staff/ReportsTab.vue'
@@ -18,14 +26,14 @@ import { useReports } from '../../../composables/useReports'
 const route = useRoute()
 const router = useRouter()
 const validTabs = ['staff', 'roles', 'reports', 'audit', 'notifications', 'profile']
-const tabs = [
-  { id: 'staff', label: 'Staff' },
-  { id: 'roles', label: 'Roles' },
-  { id: 'reports', label: 'Reports' },
-  { id: 'audit', label: 'Audit log' },
-  { id: 'notifications', label: 'Notifications' },
-  { id: 'profile', label: 'Profile' },
-]
+const pageMeta = {
+  staff: { eyebrow: 'People & Access', title: 'Staff Management' },
+  roles: { eyebrow: 'People & Access', title: 'Roles & Permissions' },
+  reports: { eyebrow: 'People & Access', title: 'Staff Reports' },
+  audit: { eyebrow: 'People & Access', title: 'Audit Logs' },
+  notifications: { eyebrow: 'Account', title: 'Notifications' },
+  profile: { eyebrow: 'Account', title: 'My Profile' },
+}
 const activeTab = ref(validTabs.includes(route.query.tab) ? route.query.tab : 'staff')
 
 const {
@@ -162,21 +170,27 @@ function downloadReport(period) {
 </script>
 
 <template>
-  <div class="mx-auto max-w-7xl px-4 py-6 sm:px-6 lg:px-8 lg:py-8">
-    <section class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+  <div>
+    <section class="mb-6 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
       <div>
-        <p class="mb-1 text-xs font-semibold uppercase tracking-widest text-emerald-700">People & access</p>
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Staff & administration</h1>
-        <p class="mt-1 text-sm text-slate-500">Manage your team, access, and restaurant activity.</p>
+        <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
+          <span>{{ pageMeta[activeTab]?.eyebrow || 'People & Access' }}</span>
+          <span>·</span>
+          <span class="font-semibold text-emerald-700">{{ activeStaffCount }} Active Members</span>
+        </div>
+        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+          {{ pageMeta[activeTab]?.title || 'Staff & Administration' }}
+        </h1>
       </div>
-      <div class="flex items-center gap-2 text-xs text-slate-500"><span class="size-2 rounded-full bg-emerald-500"></span>{{ activeStaffCount }} team members active</div>
-    </section>
 
-    <nav class="mb-5 flex overflow-x-auto rounded-xl border border-slate-200 bg-white p-1.5 shadow-sm" aria-label="Staff administration tabs" role="tablist">
-      <button v-for="tab in tabs" :key="tab.id" type="button" role="tab" :aria-selected="activeTab === tab.id" class="whitespace-nowrap rounded-lg px-3.5 py-2 text-xs font-semibold transition" :class="activeTab === tab.id ? 'bg-emerald-800 text-white shadow-sm' : 'text-slate-600 hover:bg-slate-50 hover:text-slate-900'" @click="selectTab(tab.id)">
-        {{ tab.label }}<span v-if="tab.id === 'notifications' && unreadCount" class="ml-1 rounded-full bg-rose-500 px-1.5 py-0.5 text-[9px] text-white">{{ unreadCount }}</span>
-      </button>
-    </nav>
+      <div class="flex items-center gap-2 self-start rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1.5 text-xs font-medium text-emerald-800 sm:self-auto">
+        <span class="relative flex size-2">
+          <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
+          <span class="relative inline-flex size-2 rounded-full bg-emerald-600"></span>
+        </span>
+        {{ staff.length }} Total Accounts · {{ roles.length }} Roles
+      </div>
+    </section>
 
     <StaffTab
       v-if="activeTab === 'staff'"

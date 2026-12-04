@@ -1,18 +1,21 @@
 <script setup>
 import { ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
 import {
   Armchair,
   Bell,
   ChartNoAxesCombined,
   ChefHat,
   ChevronDown,
+  CircleUser,
   CookingPot,
   ExternalLink,
   FileText,
   LayoutDashboard,
+  LogOut,
   Menu,
   ReceiptText,
+  Settings,
   ShieldCheck,
   Users,
   UtensilsCrossed,
@@ -21,6 +24,7 @@ import {
 } from '@lucide/vue'
 
 const route = useRoute()
+const router = useRouter()
 const sidebarOpen = ref(false)
 const menuOpen = ref(route.path.startsWith('/admin/menu-management'))
 const billingOpen = ref(route.path.startsWith('/admin/billing'))
@@ -60,10 +64,33 @@ const managementLinks = [
   { label: 'Audit Logs', icon: FileText, to: '/admin/staff?tab=audit' }
 ]
 
+const accountLinks = [
+  { label: 'Notifications', icon: Bell, to: '/admin/staff?tab=notifications' },
+  { label: 'My Profile', icon: CircleUser, to: '/admin/staff?tab=profile' },
+  { label: 'Settings', icon: Settings, to: '/admin/settings' }
+]
+
+function handleLogout() {
+  sidebarOpen.value = false
+  router.push('/')
+}
+
 function isActive(item) {
   if (!item.to) return false
-  if (item.exact) return route.path === item.to
-  return route.path === item.to || route.path.startsWith(item.to + '/')
+  const [targetPath, targetQuery] = item.to.split('?')
+  if (targetQuery) {
+    const params = new URLSearchParams(targetQuery)
+    if (route.path !== targetPath) return false
+    for (const [k, v] of params.entries()) {
+      if (route.query[k] !== v) return false
+    }
+    return true
+  }
+  if (item.to === '/admin/staff') {
+    return route.path === '/admin/staff' && (!route.query.tab || route.query.tab === 'staff')
+  }
+  if (item.exact) return route.path === targetPath
+  return route.path === targetPath || route.path.startsWith(targetPath + '/')
 }
 </script>
 
@@ -110,7 +137,7 @@ function isActive(item) {
         <!-- Back to Customer View Link -->
         <router-link
           to="/"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+          class="btn-3d-secondary !px-2.5 !py-1.5"
         >
           <span>Customer View</span>
           <ExternalLink :size="13" />
@@ -194,7 +221,7 @@ function isActive(item) {
                 <router-link
                   v-else-if="item.to"
                   :to="item.to"
-                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition"
+                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
                   :class="
                     isActive(item)
                       ? 'bg-emerald-800 text-white shadow-sm'
@@ -256,7 +283,7 @@ function isActive(item) {
                 <router-link
                   v-else-if="item.to"
                   :to="item.to"
-                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition"
+                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
                   :class="
                     isActive(item)
                       ? 'bg-emerald-800 text-white shadow-sm'
@@ -279,17 +306,63 @@ function isActive(item) {
               </template>
             </div>
           </div>
+
+          <!-- Account Group -->
+          <div>
+            <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+              Account
+            </p>
+            <div class="space-y-1">
+              <template v-for="item in accountLinks" :key="item.label">
+                <router-link
+                  v-if="item.to"
+                  :to="item.to"
+                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+                  :class="
+                    isActive(item)
+                      ? 'bg-emerald-800 text-white shadow-sm'
+                      : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  "
+                  @click="sidebarOpen = false"
+                >
+                  <component :is="item.icon" :size="18" />
+                  <span class="flex-1 text-left">{{ item.label }}</span>
+                </router-link>
+
+                <button
+                  v-else
+                  type="button"
+                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+                  :class="item.danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+                  @click="item.label === 'Logout' ? handleLogout() : null"
+                >
+                  <component :is="item.icon" :size="18" />
+                  <span class="flex-1 text-left">{{ item.label }}</span>
+                </button>
+              </template>
+            </div>
+          </div>
         </nav>
 
-        <!-- Sidebar Footer Status -->
-        <div class="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-          <div class="flex items-center justify-between text-slate-500">
-            <span>POS Sync</span>
-            <span class="inline-flex items-center gap-1 font-semibold text-emerald-700">
-              <span class="size-1.5 rounded-full bg-emerald-500"></span> Connected
-            </span>
+        <!-- Sidebar Footer Status & Logout -->
+        <div class="mt-4 space-y-2.5 rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs">
+          <div>
+            <div class="flex items-center justify-between text-slate-500">
+              <span>POS Sync</span>
+              <span class="inline-flex items-center gap-1 font-semibold text-emerald-700">
+                <span class="size-1.5 rounded-full bg-emerald-500"></span> Connected
+              </span>
+            </div>
+            <p class="mt-0.5 text-[11px] text-slate-400">8/8 Terminals Online</p>
           </div>
-          <p class="mt-1 text-[11px] text-slate-400">8/8 Terminals Online</p>
+          <button
+            type="button"
+            class="btn-3d-danger-soft w-full"
+            @click="handleLogout"
+          >
+            <LogOut :size="14" />
+            <span>Logout</span>
+          </button>
         </div>
       </div>
     </aside>

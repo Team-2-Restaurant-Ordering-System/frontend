@@ -183,17 +183,17 @@ function activeSessionTotal(session) {
         </h1>
       </div>
 
-      <div class="flex flex-wrap items-center gap-2">
+      <div class="flex flex-wrap items-center gap-2.5">
         <router-link
           to="/admin/tables"
-          class="inline-flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
+          class="btn-3d-secondary"
         >
           <CookingPot :size="14" class="text-emerald-700" />
           Manage Tables
         </router-link>
         <button
           type="button"
-          class="inline-flex items-center gap-2 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-900"
+          class="btn-3d-primary"
           @click="openNewSessionModal"
         >
           <Plus :size="15" />
@@ -417,7 +417,7 @@ function activeSessionTotal(session) {
 
             <button
               type="button"
-              class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white transition hover:bg-emerald-900"
+              class="btn-3d-primary !px-3.5 !py-1.5"
               @click="openSessionDrawer(session, false)"
             >
               <ReceiptText :size="14" />
@@ -481,7 +481,7 @@ function activeSessionTotal(session) {
               <td class="px-5 py-3.5 text-right">
                 <button
                   type="button"
-                  class="rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-700 transition hover:bg-slate-100"
+                  class="btn-3d-secondary !px-2.5 !py-1.5 !text-[11px]"
                   @click="openSessionDrawer(item, true)"
                 >
                   View Receipt

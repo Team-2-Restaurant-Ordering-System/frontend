@@ -548,7 +548,7 @@ function handleCancelSession() {
               </button>
               <button
                 type="button"
-                class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3.5 py-1.5 text-xs font-semibold text-white hover:bg-emerald-900"
+                class="btn-3d-primary !px-3.5 !py-1.5"
                 @click="confirmSettle"
               >
                 <CheckCircle2 :size="14" />
@@ -566,7 +566,7 @@ function handleCancelSession() {
       >
         <button
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-rose-200 px-3 py-2 text-xs font-semibold text-rose-600 transition hover:bg-rose-50"
+          class="btn-3d-danger-soft"
           @click="handleCancelSession"
         >
           <XCircle :size="14" />
@@ -576,7 +576,7 @@ function handleCancelSession() {
         <button
           v-if="!settling"
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-4 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-900"
+          class="btn-3d-primary"
           @click="settling = true"
         >
           <CreditCard :size="14" />
