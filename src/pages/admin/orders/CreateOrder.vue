@@ -33,11 +33,11 @@ const operationLinks = [
   { label: 'Dining Sessions', icon: Armchair, to: '/admin/sessions' },
   { label: 'Orders', icon: ReceiptText, to: '/admin/orders', active: true },
   { label: 'Kitchen & Bar', icon: UtensilsCrossed, to: '/admin/kitchen-bar' },
-  { label: 'Billing & Cashier', icon: WalletCards },
+  { label: 'Billing & Cashier', icon: WalletCards, to: '/admin/billing' },
 ]
 
 const managementLinks = [
-  { label: 'Menu Management', icon: ChefHat },
+  { label: 'Menu Management', icon: ChefHat, to: '/admin/menu-management' },
   { label: 'Staff Management', icon: Users },
   { label: 'Roles & Permissions', icon: ShieldCheck },
   { label: 'Reports', icon: ChartNoAxesCombined },
@@ -209,16 +209,19 @@ function submitOrder() {
               Management
             </p>
             <div class="space-y-1">
-              <button
+              <component
+                :is="item.to ? RouterLink : 'button'"
                 v-for="item in managementLinks"
                 :key="item.label"
+                :to="item.to"
                 type="button"
                 class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                @click="sidebarOpen = false"
               >
                 <component :is="item.icon" :size="18" />
                 <span class="flex-1 text-left">{{ item.label }}</span>
                 <ChevronDown v-if="item.label === 'Menu Management'" :size="14" class="text-slate-400" />
-              </button>
+              </component>
             </div>
           </div>
         </nav>

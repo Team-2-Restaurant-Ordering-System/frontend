@@ -22,27 +22,48 @@ import {
 
 const route = useRoute()
 const sidebarOpen = ref(false)
+const menuOpen = ref(route.path.startsWith('/admin/menu-management'))
+const billingOpen = ref(route.path.startsWith('/admin/billing'))
 
 const operationLinks = [
-  { label: 'Dashboard', icon: LayoutDashboard, to: '/admin' },
+  { label: 'Dashboard', icon: LayoutDashboard, to: '/admin', exact: true },
   { label: 'Restaurant Tables', icon: CookingPot, to: '/admin/tables' },
   { label: 'Dining Sessions', icon: Armchair, to: '/admin/sessions' },
   { label: 'Orders', icon: ReceiptText, to: '/admin/orders' },
   { label: 'Kitchen & Bar', icon: UtensilsCrossed, to: '/admin/kitchen-bar' },
-  { label: 'Billing & Cashier', icon: WalletCards, to: '/admin/billing' }
+  {
+    label: 'Billing & Cashier',
+    icon: WalletCards,
+    key: 'billing',
+    children: [
+      { label: 'Billing & Checkout', to: '/admin/billing', exact: true },
+      { label: 'Payment History', to: '/admin/billing/payments' },
+      { label: 'Receipt History', to: '/admin/billing/receipts' },
+      { label: 'Settlement History', to: '/admin/billing/settlements' }
+    ]
+  }
 ]
 
 const managementLinks = [
-  { label: 'Menu Management', icon: ChefHat, to: '/admin/menu-management' },
-  { label: 'Staff Management', icon: Users },
-  { label: 'Roles & Permissions', icon: ShieldCheck },
-  { label: 'Reports', icon: ChartNoAxesCombined },
-  { label: 'Audit Logs', icon: FileText }
+  {
+    label: 'Menu Management',
+    icon: ChefHat,
+    key: 'menu',
+    children: [
+      { label: 'Categories', to: '/admin/menu-management/categories' },
+      { label: 'Menu Items', to: '/admin/menu-management/items' }
+    ]
+  },
+  { label: 'Staff Management', icon: Users, to: '/admin/staff', exact: true },
+  { label: 'Roles & Permissions', icon: ShieldCheck, to: '/admin/staff?tab=roles' },
+  { label: 'Reports', icon: ChartNoAxesCombined, to: '/admin/staff?tab=reports' },
+  { label: 'Audit Logs', icon: FileText, to: '/admin/staff?tab=audit' }
 ]
 
-function isActive(to) {
-  if (!to) return false
-  return route.path === to
+function isActive(item) {
+  if (!item.to) return false
+  if (item.exact) return route.path === item.to
+  return route.path === item.to || route.path.startsWith(item.to + '/')
 }
 </script>
 
@@ -142,12 +163,40 @@ function isActive(to) {
             </p>
             <div class="space-y-1">
               <template v-for="item in operationLinks" :key="item.label">
+                <div v-if="item.children">
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                    @click="billingOpen = !billingOpen"
+                  >
+                    <component :is="item.icon" :size="18" />
+                    <span class="flex-1 text-left">{{ item.label }}</span>
+                    <ChevronDown :size="14" class="text-slate-400 transition" :class="billingOpen ? 'rotate-180' : ''" />
+                  </button>
+                  <div v-if="billingOpen" class="mt-1 space-y-1 pl-9">
+                    <router-link
+                      v-for="child in item.children"
+                      :key="child.label"
+                      :to="child.to"
+                      class="block rounded-lg px-3 py-1.5 text-sm transition"
+                      :class="
+                        isActive(child)
+                          ? 'bg-emerald-800 font-semibold text-white'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      "
+                      @click="sidebarOpen = false"
+                    >
+                      {{ child.label }}
+                    </router-link>
+                  </div>
+                </div>
+
                 <router-link
-                  v-if="item.to"
+                  v-else-if="item.to"
                   :to="item.to"
                   class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition"
                   :class="
-                    isActive(item.to)
+                    isActive(item)
                       ? 'bg-emerald-800 text-white shadow-sm'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   "
@@ -156,6 +205,7 @@ function isActive(to) {
                   <component :is="item.icon" :size="18" />
                   <span>{{ item.label }}</span>
                 </router-link>
+
                 <button
                   v-else
                   type="button"
@@ -175,12 +225,40 @@ function isActive(to) {
             </p>
             <div class="space-y-1">
               <template v-for="item in managementLinks" :key="item.label">
+                <div v-if="item.children">
+                  <button
+                    type="button"
+                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                    @click="menuOpen = !menuOpen"
+                  >
+                    <component :is="item.icon" :size="18" />
+                    <span class="flex-1 text-left">{{ item.label }}</span>
+                    <ChevronDown :size="14" class="text-slate-400 transition" :class="menuOpen ? 'rotate-180' : ''" />
+                  </button>
+                  <div v-if="menuOpen" class="mt-1 space-y-1 pl-9">
+                    <router-link
+                      v-for="child in item.children"
+                      :key="child.label"
+                      :to="child.to"
+                      class="block rounded-lg px-3 py-1.5 text-sm transition"
+                      :class="
+                        isActive(child)
+                          ? 'bg-emerald-800 font-semibold text-white'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                      "
+                      @click="sidebarOpen = false"
+                    >
+                      {{ child.label }}
+                    </router-link>
+                  </div>
+                </div>
+
                 <router-link
-                  v-if="item.to"
+                  v-else-if="item.to"
                   :to="item.to"
                   class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition"
                   :class="
-                    isActive(item.to)
+                    isActive(item)
                       ? 'bg-emerald-800 text-white shadow-sm'
                       : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                   "
@@ -189,6 +267,7 @@ function isActive(to) {
                   <component :is="item.icon" :size="18" />
                   <span class="flex-1 text-left">{{ item.label }}</span>
                 </router-link>
+
                 <button
                   v-else
                   type="button"
