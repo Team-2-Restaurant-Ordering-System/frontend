@@ -8,6 +8,18 @@ const routes = [
     component: HomePage
   },
   {
+    path: '/admin',
+    name: 'AdminDashboard',
+    component: () => import('../pages/admin/DashboardPage.vue'),
+    children: [
+      {
+        path: 'staff',
+        name: 'StaffAdministration',
+        component: () => import('../pages/admin/StaffAdministrationPage.vue')
+      }
+    ]
+  },
+  {
     path: '/preview',
     name: 'Preview',
     component: () => import('../pages/preview/PreviewPage.vue')
