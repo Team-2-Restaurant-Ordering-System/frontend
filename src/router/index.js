@@ -13,6 +13,16 @@ const routes = [
     component: () => import('../pages/admin/DashboardPage.vue')
   },
   {
+    path: '/admin/tables',
+    name: 'RestaurantTables',
+    component: () => import('../pages/admin/TablesPage.vue')
+  },
+  {
+    path: '/admin/sessions',
+    name: 'DiningSessions',
+    component: () => import('../pages/admin/DiningSessionsPage.vue')
+  },
+  {
     path: '/preview',
     name: 'Preview',
     component: () => import('../pages/preview/PreviewPage.vue')
