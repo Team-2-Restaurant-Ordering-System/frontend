@@ -3,34 +3,20 @@ import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import DateButton from "./Date.vue";
 import ExportButton from "./Export.vue";
 import Neworder from "./Neworder.vue";
-import Notifications from "./Notifications.vue";
-import Profile from "./Profile.vue";
+import AdminLayout from "../../../layouts/AdminLayout.vue";
 import {
   Armchair,
   BadgeDollarSign,
-  ChartNoAxesCombined,
-  ChefHat,
-  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Clock3,
-  CookingPot,
-  FileText,
-  LayoutDashboard,
-  Menu,
   MoreHorizontal,
   ReceiptText,
   Search,
-  ShieldCheck,
   TriangleAlert,
   UtensilsCrossed,
-  Users,
-  WalletCards,
-  X,
-  ExternalLink
 } from "@lucide/vue";
 
-const sidebarOpen = ref(false);
 const search = ref("");
 const orderFilter = ref("All orders");
 const selectedDate = ref("");
@@ -41,23 +27,6 @@ const nextOrderStatus = {
   "In Kitchen": "Ready",
   Ready: "Settled",
 };
-
-const operationLinks = [
-  { label: "Dashboard", icon: LayoutDashboard, active: true },
-  { label: "Restaurant Tables", icon: CookingPot },
-  { label: "Dining Sessions", icon: Armchair },
-  { label: "Orders", icon: ReceiptText },
-  { label: "Kitchen & Bar", icon: UtensilsCrossed },
-  { label: "Billing & Cashier", icon: WalletCards },
-];
-
-const managementLinks = [
-  { label: "Menu Management", icon: ChefHat },
-  { label: "Staff Management", icon: Users },
-  { label: "Roles & Permissions", icon: ShieldCheck },
-  { label: "Reports", icon: ChartNoAxesCombined },
-  { label: "Audit Logs", icon: FileText },
-];
 
 const diningZones = [
   {
@@ -225,135 +194,7 @@ function statusDotClass(status) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
-    <!-- Top Header Bar -->
-    <header class="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6">
-      <div class="flex items-center gap-3">
-        <button
-          class="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 lg:hidden"
-          type="button"
-          :aria-label="sidebarOpen ? 'Close navigation' : 'Open navigation'"
-          @click="sidebarOpen = !sidebarOpen"
-        >
-          <X v-if="sidebarOpen" :size="18" />
-          <Menu v-else :size="18" />
-        </button>
-
-        <div class="flex items-center gap-2.5">
-          <div class="grid size-9 place-items-center rounded-xl bg-emerald-800 text-white shadow-sm">
-            <UtensilsCrossed :size="18" />
-          </div>
-          <div class="leading-tight">
-            <span class="block text-base font-bold tracking-tight text-slate-900">RestaurantOS</span>
-            <span class="block text-[11px] font-medium uppercase tracking-wider text-slate-500">Admin Operations</span>
-          </div>
-        </div>
-
-        <span class="ml-2 hidden rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 lg:inline-block">
-          v2.4 Live
-        </span>
-      </div>
-
-      <div class="flex items-center gap-3 lg:gap-5">
-        <!-- Live Service Status Pill -->
-        <div class="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1 text-xs font-medium text-emerald-800 md:flex">
-          <span class="relative flex size-2">
-            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex size-2 rounded-full bg-emerald-600"></span>
-          </span>
-          Lunch Service Active
-        </div>
-
-        <!-- Back to Customer View Link -->
-        <router-link
-          to="/"
-          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-        >
-          <span>Customer View</span>
-          <ExternalLink :size="13" />
-        </router-link>
-
-        <Notifications />
-
-        <div class="h-6 w-px bg-slate-200"></div>
-
-        <Profile />
-      </div>
-    </header>
-
-    <!-- Mobile Backdrop -->
-    <div
-      v-if="sidebarOpen"
-      class="fixed inset-0 z-40 bg-slate-900/40 backdrop-blur-sm lg:hidden"
-      @click="sidebarOpen = false"
-    ></div>
-
-    <!-- Sidebar Navigation -->
-    <aside
-      class="fixed bottom-0 left-0 top-16 z-40 w-64 border-r border-slate-200 bg-white transition-transform duration-200 ease-in-out lg:translate-x-0"
-      :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
-    >
-      <div class="flex h-full flex-col justify-between overflow-y-auto p-4">
-        <nav class="space-y-6" aria-label="Admin Navigation">
-          <!-- Operations Group -->
-          <div>
-            <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Operations
-            </p>
-            <div class="space-y-1">
-              <button
-                v-for="item in operationLinks"
-                :key="item.label"
-                type="button"
-                class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition"
-                :class="
-                  item.active
-                    ? 'bg-emerald-800 text-white shadow-sm'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                "
-              >
-                <component :is="item.icon" :size="18" />
-                <span>{{ item.label }}</span>
-              </button>
-            </div>
-          </div>
-
-          <!-- Management Group -->
-          <div>
-            <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
-              Management
-            </p>
-            <div class="space-y-1">
-              <button
-                v-for="item in managementLinks"
-                :key="item.label"
-                type="button"
-                class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-              >
-                <component :is="item.icon" :size="18" />
-                <span class="flex-1 text-left">{{ item.label }}</span>
-                <ChevronDown v-if="item.label === 'Menu Management'" :size="14" class="text-slate-400" />
-              </button>
-            </div>
-          </div>
-        </nav>
-
-        <!-- Sidebar Footer Status -->
-        <div class="rounded-xl border border-slate-100 bg-slate-50 p-3 text-xs">
-          <div class="flex items-center justify-between text-slate-500">
-            <span>POS Sync</span>
-            <span class="inline-flex items-center gap-1 font-semibold text-emerald-700">
-              <span class="size-1.5 rounded-full bg-emerald-500"></span> Connected
-            </span>
-          </div>
-          <p class="mt-1 text-[11px] text-slate-400">8/8 Terminals Online</p>
-        </div>
-      </div>
-    </aside>
-
-    <!-- Main Content Body -->
-    <main class="min-h-screen pt-16 lg:pl-64">
-      <div class="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+  <AdminLayout>
         <!-- Page Title & Actions Header -->
         <section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
           <div>
@@ -689,8 +530,5 @@ function statusDotClass(status) {
             </div>
           </div>
         </section>
-      </div>
-    </main>
-
-  </div>
+  </AdminLayout>
 </template>
