@@ -27,8 +27,8 @@ const operationLinks = [
   { label: 'Dashboard', icon: LayoutDashboard, to: '/admin' },
   { label: 'Restaurant Tables', icon: CookingPot, to: '/admin/tables' },
   { label: 'Dining Sessions', icon: Armchair, to: '/admin/sessions' },
-  { label: 'Orders', icon: ReceiptText, to: null },
-  { label: 'Kitchen & Bar', icon: UtensilsCrossed, to: null },
+  { label: 'Orders', icon: ReceiptText, to: '/admin/orders' },
+  { label: 'Kitchen & Bar', icon: UtensilsCrossed, to: '/admin/kitchen-bar' },
   { label: 'Billing & Cashier', icon: WalletCards, to: null }
 ]
 

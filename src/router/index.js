@@ -26,6 +26,36 @@ const routes = [
     path: '/preview',
     name: 'Preview',
     component: () => import('../pages/preview/PreviewPage.vue')
+  },
+  {
+    path: '/admin/orders',
+    name: 'AdminOrders',
+    component: () => import('../pages/admin/orders/OrderManagement.vue')
+  },
+  {
+    path: '/admin/kitchen-bar',
+    name: 'AdminKitchenBar',
+    component: () => import('../pages/admin/Kitchen&Bar/kitchen&bar.vue')
+  },
+  {
+    path: '/admin/orders/create',
+    name: 'AdminOrderCreate',
+    component: () => import('../pages/admin/orders/CreateOrder.vue')
+  },
+  {
+    path: '/admin/orders/:orderId',
+    name: 'AdminOrderDetails',
+    component: () => import('../pages/admin/orders/OrderDetails.vue')
+  },
+  {
+    path: '/admin/orders/:orderId/status',
+    name: 'AdminOrderStatus',
+    component: () => import('../pages/admin/orders/OrderStatus.vue')
+  },
+  {
+    path: '/admin/orders/cancellations',
+    name: 'AdminOrderCancellations',
+    component: () => import('../pages/admin/orders/CancellationHistory.vue')
   }
 ]
 
