@@ -1,12 +1,12 @@
 <script setup>
-import { computed, ref } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref } from "vue";
 import DateButton from "./Date.vue";
 import ExportButton from "./Export.vue";
 import Neworder from "./Neworder.vue";
+import Notifications from "./Notifications.vue";
 import {
   Armchair,
   BadgeDollarSign,
-  Bell,
   ChartNoAxesCombined,
   ChefHat,
   ChevronDown,
@@ -33,6 +33,13 @@ const sidebarOpen = ref(false);
 const search = ref("");
 const orderFilter = ref("All orders");
 const selectedDate = ref("");
+const openOrderMenu = ref(null);
+
+const nextOrderStatus = {
+  Pending: "In Kitchen",
+  "In Kitchen": "Ready",
+  Ready: "Settled",
+};
 
 const operationLinks = [
   { label: "Dashboard", icon: LayoutDashboard, active: true },
@@ -173,6 +180,30 @@ function addOrder({ table, guests, items, total }) {
   orderFilter.value = "All orders";
 }
 
+function closeOrderMenu() {
+  openOrderMenu.value = null;
+}
+
+function toggleOrderMenu(orderId) {
+  openOrderMenu.value = openOrderMenu.value === orderId ? null : orderId;
+}
+
+function advanceOrderStatus(order) {
+  const nextStatus = nextOrderStatus[order.status];
+  if (!nextStatus) return;
+
+  order.status = nextStatus;
+  closeOrderMenu();
+}
+
+onMounted(() => {
+  document.addEventListener("click", closeOrderMenu);
+});
+
+onBeforeUnmount(() => {
+  document.removeEventListener("click", closeOrderMenu);
+});
+
 function statusClass(status) {
   return {
     Ready: "bg-rose-50 text-rose-700 border border-rose-200/60",
@@ -241,15 +272,7 @@ function statusDotClass(status) {
           <ExternalLink :size="13" />
         </router-link>
 
-        <!-- Notifications -->
-        <button
-          class="relative grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
-          type="button"
-          aria-label="Notifications"
-        >
-          <Bell :size="18" />
-          <span class="absolute right-2 top-2 size-2 rounded-full bg-rose-500"></span>
-        </button>
+        <Notifications />
 
         <div class="h-6 w-px bg-slate-200"></div>
 
@@ -609,13 +632,43 @@ function statusDotClass(status) {
                     {{ order.total }}
                   </td>
                   <td class="whitespace-nowrap py-3.5 pl-3 pr-5 text-right">
-                    <button
-                      class="inline-grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
-                      type="button"
-                      :aria-label="`More options for ${order.id}`"
-                    >
-                      <MoreHorizontal :size="16" />
-                    </button>
+                    <div class="relative inline-block text-left">
+                      <button
+                        class="inline-grid size-7 place-items-center rounded-lg text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+                        type="button"
+                        :aria-label="`More options for ${order.id}`"
+                        :aria-expanded="openOrderMenu === order.id"
+                        :aria-controls="`order-actions-${order.id.slice(1)}`"
+                        @click.stop="toggleOrderMenu(order.id)"
+                        @keydown.esc="closeOrderMenu"
+                      >
+                        <MoreHorizontal :size="16" />
+                      </button>
+                      <div
+                        v-if="openOrderMenu === order.id"
+                        :id="`order-actions-${order.id.slice(1)}`"
+                        class="absolute right-0 top-full z-30 mt-1 w-48 rounded-lg border border-slate-200 bg-white p-2 text-left shadow-lg"
+                        role="menu"
+                        :aria-label="`Actions for ${order.id}`"
+                        @click.stop
+                      >
+                        <p class="px-2 py-1 text-[11px] font-semibold uppercase tracking-wide text-slate-400">
+                          {{ order.id }} · {{ order.status }}
+                        </p>
+                        <button
+                          v-if="nextOrderStatus[order.status]"
+                          class="w-full rounded-md px-2 py-2 text-left text-xs font-semibold text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+                          type="button"
+                          role="menuitem"
+                          @click="advanceOrderStatus(order)"
+                        >
+                          Move to {{ nextOrderStatus[order.status] }}
+                        </button>
+                        <p v-else class="px-2 py-2 text-xs text-slate-500">
+                          No further actions.
+                        </p>
+                      </div>
+                    </div>
                   </td>
                 </tr>
 
