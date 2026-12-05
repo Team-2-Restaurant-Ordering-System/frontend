@@ -18,5 +18,6 @@
     "@vitejs/plugin-vue": "^6.0.10",
     "tailwindcss": "^4.3.5",
     "vite": "^8.3.6"
-  }
+  },
+  "mock-api": "node mock-api/server.js"
 }

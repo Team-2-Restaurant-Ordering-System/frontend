@@ -3,6 +3,9 @@ import HomePage from '../pages/home/HomePage.vue'
 
 const routes = [
   { path: '/', name: 'Home', component: HomePage },
+  { path: '/register', name: 'Register', component: () => import('../pages/auth/RegisterPage.vue') },
+  { path: '/login', name: 'Login', component: () => import('../pages/auth/LoginPage.vue') },
+  { path: '/reset-password', name: 'ResetPassword', component: () => import('../pages/auth/ResetPasswordPage.vue') },
   {
     path: '/admin',
     name: 'AdminDashboard',
@@ -103,7 +106,7 @@ const routes = [
     name: 'SettlementHistory',
     component: () => import('../pages/admin/billing/SettlementHistoryPage.vue')
   },
-
+  { path: '/register', name: 'Register', component: () => import('../pages/auth/RegisterPage.vue') },
   // ---- Additional feature routes ----
   { path: '/menu', name: 'Menu', component: () => import('../pages/menu/MenuPage.vue') },
   { path: '/cashier', name: 'Cashier', component: () => import('../pages/cashier/CashierPage.vue') },
@@ -117,4 +120,18 @@ const router = createRouter({
   routes
 })
 
+// Admin pages need a login first
+router.beforeEach((to) => {
+  if (to.path.startsWith('/admin') && !localStorage.getItem('token')) {
+    return { name: 'Login' }
+  }
+})
+// Every page needs a login, except these
+const publicPages = ['Login', 'Register', 'ResetPassword']
+
+router.beforeEach((to) => {
+  if (!publicPages.includes(to.name) && !localStorage.getItem('token')) {
+    return { name: 'Login' }
+  }
+})
 export default router
