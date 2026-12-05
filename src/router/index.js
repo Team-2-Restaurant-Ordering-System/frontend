@@ -9,6 +9,11 @@ const routes = [
     component: () => import('../pages/admin/Dashbord/DashboardPage.vue')
   },
   {
+    path: '/waiter',
+    name: 'WaiterDashboard',
+    component: () => import('../components/waiter/FloorAndTable.vue')
+  },
+  {
     path: '/admin/tables',
     name: 'RestaurantTables',
     component: () => import('../pages/admin/TablesPage.vue')
