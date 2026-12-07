@@ -43,6 +43,7 @@ const itemCount = computed(() => lines.value.reduce((sum, line) => sum + line.qt
 const paidBills = computed(() => state.bills.filter((bill) => bill.status === 'paid'))
 const todaySales = computed(() => paidBills.value.reduce((sum, bill) => sum + bill.total, 0))
 const orderCount = computed(() => paidBills.value.length)
+const totalOrderCount = computed(() => state.bills.length)
 
 function change(id, delta) {
   const next = (qtyById.value[id] || 0) + delta
@@ -94,7 +95,30 @@ function submit() {
     </header>
 
     <main class="mx-auto max-w-[1500px] px-5 py-7 lg:px-8">
-      <section class="mb-7 flex flex-col justify-between gap-5 md:flex-row md:items-end">
+      <div class="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
+        <aside class="cashier-sidebar rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:sticky lg:top-5">
+          <div class="mb-4 flex items-center gap-3 border-b border-slate-100 pb-4">
+            <div class="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-800"><ShoppingBag :size="18" /></div>
+            <div><p class="text-[11px] font-bold uppercase tracking-[.14em] text-slate-400">Cashier workspace</p><h2 class="text-sm font-bold text-slate-900">Point of sale</h2></div>
+          </div>
+          <nav class="mb-5 space-y-1" aria-label="Cashier navigation">
+            <a href="#cashier-menu" class="sidebar-link flex items-center gap-3 rounded-xl bg-emerald-900 px-3 py-2.5 text-sm font-semibold text-white"><UtensilsCrossed :size="16" /> Menu</a>
+            <a href="#cashier-history" class="sidebar-link flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"><ReceiptText :size="16" /> History order</a>
+            <a href="#cashier-total-orders" class="sidebar-link flex items-center justify-between rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-600 transition hover:bg-slate-50"><span class="flex items-center gap-3"><ShoppingBag :size="16" /> Total order</span><span class="rounded-full bg-slate-100 px-2 py-0.5 text-xs">{{ totalOrderCount }}</span></a>
+          </nav>
+          <p class="mb-2 px-2 text-[10px] font-bold uppercase tracking-[.16em] text-slate-400">Filter menu</p>
+          <div class="flex gap-2 overflow-x-auto lg:flex-col lg:overflow-visible">
+            <button @click="cat = 'all'" :class="cat === 'all' ? 'bg-emerald-50 text-emerald-900' : 'text-slate-600 hover:bg-slate-50'" class="sidebar-category flex shrink-0 items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition lg:w-full"><span>All items</span><span>{{ state.items.filter((item) => item.available).length }}</span></button>
+            <button v-for="category in state.categories" :key="category.id" @click="cat = category.id" :class="cat === category.id ? 'bg-emerald-50 text-emerald-900' : 'text-slate-600 hover:bg-slate-50'" class="sidebar-category flex shrink-0 items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition lg:w-full"><span>{{ category.name }}</span><span>{{ state.items.filter((item) => item.available && item.categoryId === category.id).length }}</span></button>
+          </div>
+          <div class="mt-5 hidden rounded-xl bg-[#f6f7f4] p-3 lg:block">
+            <p class="text-xs font-semibold text-slate-700">Register status</p>
+            <p class="mt-1 flex items-center gap-2 text-[11px] text-slate-500"><span class="size-1.5 rounded-full bg-emerald-500"></span> Open and ready</p>
+            <p class="mt-3 text-[11px] text-slate-500">{{ orderCount }} paid {{ orderCount === 1 ? 'order' : 'orders' }} today</p>
+          </div>
+        </aside>
+        <div class="min-w-0">
+      <section id="cashier-total-orders" class="mb-7 flex flex-col justify-between gap-5 md:flex-row md:items-end">
         <div>
           <div class="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.16em] text-emerald-800"><Sparkles :size="14" /> Point of sale</div>
           <h2 class="text-3xl font-bold tracking-tight text-slate-900">Good service starts here.</h2>
@@ -113,17 +137,12 @@ function submit() {
       </section>
 
       <div class="grid items-start gap-6 xl:grid-cols-[minmax(0,1fr)_390px]">
-        <section class="min-w-0">
+        <section id="cashier-menu" class="min-w-0">
           <div class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div><h3 class="text-lg font-bold text-slate-900">Menu</h3><p class="text-xs text-slate-500">Choose items to add to this order</p></div>
             <label class="flex h-10 items-center gap-2 rounded-xl border border-slate-200 bg-white px-3 text-slate-400 shadow-sm sm:w-64">
               <Search :size="16" /><input v-model="search" class="w-full bg-transparent text-sm text-slate-800 outline-none placeholder:text-slate-400" placeholder="Search dishes..." />
             </label>
-          </div>
-
-          <div class="mb-5 flex gap-2 overflow-x-auto pb-1">
-            <button @click="cat = 'all'" :class="cat === 'all' ? 'border-emerald-900 bg-emerald-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300'" class="shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition">All items</button>
-            <button v-for="category in state.categories" :key="category.id" @click="cat = category.id" :class="cat === category.id ? 'border-emerald-900 bg-emerald-900 text-white' : 'border-slate-200 bg-white text-slate-600 hover:border-emerald-300'" class="shrink-0 rounded-full border px-4 py-2 text-xs font-semibold transition">{{ category.name }}</button>
           </div>
 
           <div v-if="menu.length" class="grid grid-cols-2 gap-3 sm:grid-cols-3 2xl:grid-cols-4">
@@ -175,6 +194,50 @@ function submit() {
           </div>
         </aside>
       </div>
+      <section id="cashier-history" class="mt-6 rounded-2xl border border-slate-200 bg-white shadow-sm">
+        <div class="flex items-center justify-between border-b border-slate-100 px-5 py-4">
+          <div><h3 class="font-bold text-slate-900">Order history</h3><p class="mt-1 text-xs text-slate-500">Recent cashier orders</p></div>
+          <span class="rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold text-slate-600">{{ totalOrderCount }} total</span>
+        </div>
+        <div v-if="state.bills.length" class="divide-y divide-slate-100">
+          <div v-for="bill in state.bills.slice(0, 5)" :key="bill.id" class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
+            <div><p class="text-sm font-semibold text-slate-800">Order #{{ bill.billNo }} · {{ bill.tableNo }}</p><p class="mt-1 text-xs text-slate-500">{{ new Date(bill.createdAt).toLocaleString() }}</p></div>
+            <div class="flex items-center gap-3"><span class="text-sm font-bold text-slate-800">{{ money(bill.total) }}</span><span :class="bill.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'" class="rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize">{{ bill.status }}</span></div>
+          </div>
+        </div>
+        <div v-else class="px-5 py-8 text-center text-sm text-slate-500">No orders yet. New orders will appear here.</div>
+      </section>
+      </div>
+      </div>
     </main>
   </div>
 </template>
+
+<style scoped>
+.cashier-sidebar {
+  animation: cashier-sidebar-enter 420ms cubic-bezier(0.2, 0.75, 0.25, 1) both;
+}
+
+.sidebar-link {
+  transition: transform 180ms ease, background-color 180ms ease, color 180ms ease;
+}
+
+.sidebar-link:hover {
+  transform: translateX(3px);
+}
+
+.sidebar-category:hover {
+  transform: translateX(2px);
+}
+
+@keyframes cashier-sidebar-enter {
+  from { opacity: 0; transform: translateX(-14px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cashier-sidebar { animation: none; }
+  .sidebar-link, .sidebar-category { transition: none; }
+  .sidebar-link:hover, .sidebar-category:hover { transform: none; }
+}
+</style>
