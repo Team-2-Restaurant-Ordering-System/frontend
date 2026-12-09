@@ -75,28 +75,10 @@ function submit() {
 
 <template>
   <div class="min-h-screen bg-[#f6f7f4] text-slate-800">
-    <header class="border-b border-slate-200/80 bg-white">
-      <div class="mx-auto flex max-w-[1500px] items-center justify-between gap-4 px-5 py-4 lg:px-8">
-        <div class="flex items-center gap-3">
-          <div class="grid size-11 place-items-center rounded-2xl bg-emerald-900 text-white shadow-sm"><UtensilsCrossed :size="21" /></div>
-          <div>
-            <p class="text-[11px] font-bold uppercase tracking-[.2em] text-emerald-800">SavoryTable</p>
-            <h1 class="text-lg font-bold tracking-tight text-slate-900">Cashier desk</h1>
-          </div>
-        </div>
-        <div class="hidden items-center gap-2 rounded-full border border-emerald-100 bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 sm:flex">
-          <span class="size-2 rounded-full bg-emerald-500"></span> Register open <span class="text-emerald-700/50">·</span> Shift in progress
-        </div>
-        <div class="flex items-center gap-3">
-          <div class="hidden text-right sm:block"><p class="text-sm font-semibold text-slate-800">Today’s service</p><p class="text-xs text-slate-500">Front desk</p></div>
-          <div class="grid size-10 place-items-center rounded-full bg-[#e7eee8] text-sm font-bold text-emerald-900">ST</div>
-        </div>
-      </div>
-    </header>
-
-    <main class="mx-auto max-w-[1500px] px-5 py-7 lg:px-8">
-      <div class="grid items-start gap-6 lg:grid-cols-[220px_minmax(0,1fr)]">
-        <aside class="cashier-sidebar rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:sticky lg:top-5">
+<main class="mx-auto max-w-[1500px] px-5 py-7 lg:ml-64 lg:px-8">
+      <div class="cashier-layout grid items-start gap-6">
+        <aside class="cashier-sidebar rounded-2xl border border-slate-200 bg-white p-4 shadow-sm lg:flex lg:flex-col">
+          <div class="mb-5 flex items-center gap-3 border-b border-slate-100 pb-5"><div class="grid size-11 place-items-center rounded-2xl bg-emerald-900 text-white shadow-sm"><UtensilsCrossed :size="21" /></div><div><p class="text-[11px] font-bold uppercase tracking-[.2em] text-emerald-800">SavoryTable</p><h1 class="text-lg font-bold tracking-tight text-slate-900">Cashier desk</h1></div></div>
           <div class="mb-4 flex items-center gap-3 border-b border-slate-100 pb-4">
             <div class="grid size-10 place-items-center rounded-xl bg-emerald-50 text-emerald-800"><ShoppingBag :size="18" /></div>
             <div><p class="text-[11px] font-bold uppercase tracking-[.14em] text-slate-400">Cashier workspace</p><h2 class="text-sm font-bold text-slate-900">Point of sale</h2></div>
@@ -111,7 +93,7 @@ function submit() {
             <button @click="cat = 'all'" :class="cat === 'all' ? 'bg-emerald-50 text-emerald-900' : 'text-slate-600 hover:bg-slate-50'" class="sidebar-category flex shrink-0 items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition lg:w-full"><span>All items</span><span>{{ state.items.filter((item) => item.available).length }}</span></button>
             <button v-for="category in state.categories" :key="category.id" @click="cat = category.id" :class="cat === category.id ? 'bg-emerald-50 text-emerald-900' : 'text-slate-600 hover:bg-slate-50'" class="sidebar-category flex shrink-0 items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition lg:w-full"><span>{{ category.name }}</span><span>{{ state.items.filter((item) => item.available && item.categoryId === category.id).length }}</span></button>
           </div>
-          <div class="mt-5 hidden rounded-xl bg-[#f6f7f4] p-3 lg:block">
+          <div class="mt-5 hidden rounded-xl bg-[#f6f7f4] p-3 lg:mt-auto lg:block">
             <p class="text-xs font-semibold text-slate-700">Register status</p>
             <p class="mt-1 flex items-center gap-2 text-[11px] text-slate-500"><span class="size-1.5 rounded-full bg-emerald-500"></span> Open and ready</p>
             <p class="mt-3 text-[11px] text-slate-500">{{ orderCount }} paid {{ orderCount === 1 ? 'order' : 'orders' }} today</p>
@@ -187,7 +169,7 @@ function submit() {
             <label class="flex items-center justify-between gap-3 border-t border-slate-100 pt-4 text-xs font-semibold text-slate-600">Discount
               <div class="flex items-center overflow-hidden rounded-lg border border-slate-200"><input v-model.number="discount" type="number" min="0" max="100" class="h-9 w-14 px-2 text-right outline-none" /><span class="border-l border-slate-200 bg-slate-50 px-2.5 py-2 text-slate-500">%</span></div>
             </label>
-            <div class="space-y-2 border-t border-slate-100 pt-4 text-xs"><div class="flex justify-between text-slate-500"><span>Subtotal</span><span>{{ money(totals.subtotal) }}</span></div><div class="flex justify-between text-slate-500"><span>Discount</span><span>−{{ money(totals.discount) }}</span></div><div class="flex justify-between text-slate-500"><span>Tax ({{ Math.round(TAX_RATE * 100) }}%)</span><span>{{ money(totals.tax) }}</span></div><div class="flex justify-between border-t border-dashed border-slate-200 pt-3 text-base font-bold text-slate-900"><span>Total due</span><span>{{ money(totals.total) }}</span></div></div>
+            <div class="space-y-2 border-t border-slate-100 pt-4 text-xs"><div class="flex justify-between text-slate-500"><span>Subtotal</span><span>{{ money(totals.subtotal) }}</span></div><div class="flex justify-between text-slate-500"><span>Discount</span><span>-{{ money(totals.discount) }}</span></div><div class="flex justify-between text-slate-500"><span>Tax ({{ Math.round(TAX_RATE * 100) }}%)</span><span>{{ money(totals.tax) }}</span></div><div class="flex justify-between border-t border-dashed border-slate-200 pt-3 text-base font-bold text-slate-900"><span>Total due</span><span>{{ money(totals.total) }}</span></div></div>
             <p v-if="error" class="rounded-lg bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{{ error }}</p>
             <button @click="submit" class="flex w-full items-center justify-between rounded-xl bg-emerald-900 px-4 py-3.5 text-sm font-bold text-white shadow-sm transition hover:bg-emerald-800"><span class="inline-flex items-center gap-2"><CreditCard :size="17" /> Continue to payment</span><span>{{ money(totals.total) }}</span></button>
             <p class="flex items-center justify-center gap-1.5 text-[11px] text-slate-400"><Clock3 :size="12" /> Payment details are confirmed on the next step</p>
@@ -201,7 +183,7 @@ function submit() {
         </div>
         <div v-if="state.bills.length" class="divide-y divide-slate-100">
           <div v-for="bill in state.bills.slice(0, 5)" :key="bill.id" class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <div><p class="text-sm font-semibold text-slate-800">Order #{{ bill.billNo }} · {{ bill.tableNo }}</p><p class="mt-1 text-xs text-slate-500">{{ new Date(bill.createdAt).toLocaleString() }}</p></div>
+            <div><p class="text-sm font-semibold text-slate-800">Order #{{ bill.billNo }} � {{ bill.tableNo }}</p><p class="mt-1 text-xs text-slate-500">{{ new Date(bill.createdAt).toLocaleString() }}</p></div>
             <div class="flex items-center gap-3"><span class="text-sm font-bold text-slate-800">{{ money(bill.total) }}</span><span :class="bill.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'" class="rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize">{{ bill.status }}</span></div>
           </div>
         </div>
@@ -239,5 +221,9 @@ function submit() {
   .cashier-sidebar { animation: none; }
   .sidebar-link, .sidebar-category { transition: none; }
   .sidebar-link:hover, .sidebar-category:hover { transform: none; }
+}
+@media (min-width: 1024px) {
+  .cashier-sidebar { position: fixed; inset: 0 auto 0 0; z-index: 20; width: 256px; overflow-y: auto; border-radius: 0; }
+  .cashier-layout { grid-template-columns: minmax(0, 1fr); }
 }
 </style>
