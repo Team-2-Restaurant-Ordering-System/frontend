@@ -11,6 +11,11 @@ const routes = [
   {
     path: '/waiter',
     name: 'WaiterDashboard',
+    component: () => import('../components/waiter/Dashboard.vue')
+  },
+  {
+    path: '/waiter/floor',
+    name: 'WaiterFloor',
     component: () => import('../components/waiter/FloorAndTable.vue')
   },
   {

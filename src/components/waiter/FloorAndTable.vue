@@ -156,21 +156,21 @@ function formatElapsed(minutes) {
       <nav class="flex-1 px-3 py-5" aria-label="Waiter navigation">
         <p class="px-2 pb-2 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400">Main</p>
         <div class="space-y-1">
-          <a href="#" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
+          <router-link to="/waiter" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
             <LayoutDashboard :size="15" /> Dashboard
-          </a>
-          <a href="#" class="flex items-center gap-2.5 rounded-md bg-emerald-950 px-2.5 py-2 text-[12px] font-semibold text-white">
+          </router-link>
+          <router-link to="/waiter/floor" class="flex items-center gap-2.5 rounded-md bg-emerald-950 px-2.5 py-2 text-[12px] font-semibold text-white">
             <Armchair :size="15" /> Floor &amp; Tables
-          </a>
-          <a href="#" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
+          </router-link>
+          <router-link to="/admin/orders" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
             <CookingPot :size="15" /> Orders
-          </a>
-          <a href="#" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
+          </router-link>
+          <router-link to="/admin/kitchen-bar" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
             <ChefHat :size="15" /> Kitchen Status
-          </a>
-          <a href="#" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
+          </router-link>
+          <router-link to="/admin/menu-management/categories" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
             <UtensilsCrossed :size="15" /> Menu
-          </a>
+          </router-link>
         </div>
 
         <div class="my-5 border-t border-slate-100"></div>
