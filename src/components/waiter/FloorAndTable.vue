@@ -2,7 +2,6 @@
 import { computed, ref } from 'vue'
 import {
   Armchair,
-  Bell,
   Check,
   ChefHat,
   ChevronRight,
@@ -20,6 +19,7 @@ import {
   X,
 } from '@lucide/vue'
 import { useMenuStore } from '../../composables/useMenuStore'
+import Notifications from '../../pages/admin/Dashbord/Notifications.vue'
 import {
   SERVERS,
   ZONES,
@@ -162,28 +162,28 @@ function formatElapsed(minutes) {
           <router-link to="/waiter/floor" class="flex items-center gap-2.5 rounded-md bg-emerald-950 px-2.5 py-2 text-[12px] font-semibold text-white">
             <Armchair :size="15" /> Floor &amp; Tables
           </router-link>
-          <router-link to="/admin/orders" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
+          <router-link to="/waiter/orders" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
             <CookingPot :size="15" /> Orders
           </router-link>
-          <router-link to="/admin/kitchen-bar" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
+          <router-link to="/waiter/kitchen-status" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
             <ChefHat :size="15" /> Kitchen Status
           </router-link>
-          <router-link to="/admin/menu-management/categories" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
+          <router-link to="/waiter/menu" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
             <UtensilsCrossed :size="15" /> Menu
           </router-link>
         </div>
 
         <div class="my-5 border-t border-slate-100"></div>
         <p class="px-2 pb-2 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400">Account</p>
-        <a href="#" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
+        <router-link to="/waiter/profile" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
           <CircleUserRound :size="15" /> My Profile
-        </a>
-        <a href="#" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
+        </router-link>
+        <router-link to="/waiter/settings" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
           <Settings :size="15" /> Settings
-        </a>
-        <a href="#" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-rose-600 hover:bg-rose-50">
+        </router-link>
+        <router-link to="/waiter/logout" class="mt-1 flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-rose-600 hover:bg-rose-50">
           <LogOut :size="15" /> Logout
-        </a>
+        </router-link>
       </nav>
     </aside>
 
@@ -199,9 +199,7 @@ function formatElapsed(minutes) {
         </div>
         <div class="flex items-center gap-3 sm:gap-5">
           <span class="hidden items-center gap-1.5 text-[11px] text-slate-500 sm:flex"><Clock3 :size="13" /> {{ new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }) }}</span>
-          <button type="button" aria-label="Notifications" class="relative grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-50">
-            <Bell :size="16" /><span class="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-amber-500"></span>
-          </button>
+          <Notifications />
           <div class="hidden h-6 w-px bg-slate-200 sm:block"></div>
           <div class="flex items-center gap-2">
             <div class="grid size-8 place-items-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700">AC</div>

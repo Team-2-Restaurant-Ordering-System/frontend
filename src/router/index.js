@@ -19,6 +19,36 @@ const routes = [
     component: () => import('../components/waiter/FloorAndTable.vue')
   },
   {
+    path: '/waiter/orders',
+    name: 'WaiterOrders',
+    component: () => import('../components/waiter/Orders.vue')
+  },
+  {
+    path: '/waiter/kitchen-status',
+    name: 'WaiterKitchenStatus',
+    component: () => import('../components/waiter/KitchenAndStatus.vue')
+  },
+  {
+    path: '/waiter/menu',
+    name: 'WaiterMenu',
+    component: () => import('../components/waiter/Menu.vue')
+  },
+  {
+    path: '/waiter/profile',
+    name: 'WaiterProfile',
+    component: () => import('../components/waiter/Profile.vue')
+  },
+  {
+    path: '/waiter/settings',
+    name: 'WaiterSettings',
+    component: () => import('../components/waiter/Setting.vue')
+  },
+  {
+    path: '/waiter/logout',
+    name: 'WaiterLogout',
+    component: () => import('../components/waiter/Logout.vue')
+  },
+  {
     path: '/admin/tables',
     name: 'RestaurantTables',
     component: () => import('../pages/admin/TablesPage.vue')
