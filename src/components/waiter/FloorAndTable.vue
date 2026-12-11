@@ -1,4 +1,4 @@
-<script setup>
+﻿<script setup>
 import { computed, ref } from 'vue'
 import { Check, CircleAlert, Plus, Printer, Search, X } from '@lucide/vue'
 import WaiterLayout from './WaiterLayout.vue'
@@ -211,9 +211,9 @@ function formatElapsed(minutes) {
           </div>
 
           <p v-if="getSessionForTable(table.id)" class="mt-2.5 truncate text-xs font-medium text-slate-700">
-            {{ getSessionForTable(table.id).guests }} Guests • {{ getSessionForTable(table.id).guestName }}
+            {{ getSessionForTable(table.id).guests }} Guests â€¢ {{ getSessionForTable(table.id).guestName }}
           </p>
-          <p v-else class="mt-2.5 truncate text-xs text-slate-600">{{ table.name }} • {{ table.capacity }} seats</p>
+          <p v-else class="mt-2.5 truncate text-xs text-slate-600">{{ table.name }} â€¢ {{ table.capacity }} seats</p>
 
           <div class="mt-2 flex min-h-5 items-center justify-between gap-2 text-xs">
             <span class="truncate text-slate-500">{{ table.zone }}</span>
@@ -274,7 +274,7 @@ function formatElapsed(minutes) {
                 <h2 class="text-base font-bold text-slate-900">Table {{ selectedTable.code }}</h2>
                 <span v-if="selectedSession" class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">{{ selectedSession.status }}</span>
               </div>
-              <p class="mt-1 text-xs text-slate-500">{{ selectedTable.zone }} • {{ selectedTable.capacity }} seats</p>
+              <p class="mt-1 text-xs text-slate-500">{{ selectedTable.zone }} â€¢ {{ selectedTable.capacity }} seats</p>
             </div>
             <button type="button" class="grid size-7 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Clear selected table" @click="selectedTableId = ''">
               <X :size="15" />
@@ -287,12 +287,12 @@ function formatElapsed(minutes) {
               <p class="mt-1 text-xs leading-relaxed text-slate-700">{{ selectedSession.notes || 'No guest notes for this table.' }}</p>
             </div>
             <div class="mt-4 flex items-center justify-between border-b border-slate-100 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              <span>Active Items</span><span>Qty • Total</span>
+              <span>Active Items</span><span>Qty â€¢ Total</span>
             </div>
             <div v-if="orderItems.length" class="divide-y divide-slate-100">
               <div v-for="(item, index) in orderItems" :key="`${item.name}-${index}`" class="flex items-center justify-between gap-2 py-2.5 text-xs">
                 <span class="min-w-0 truncate font-medium text-slate-800">{{ item.name }}</span>
-                <span class="shrink-0 text-slate-600">{{ item.qty }}× {{ formatCurrency(item.qty * item.price) }}</span>
+                <span class="shrink-0 text-slate-600">{{ item.qty }}Ã— {{ formatCurrency(item.qty * item.price) }}</span>
               </div>
               <div class="flex justify-between pt-3 text-sm font-bold text-slate-900">
                 <span>Order Total</span>

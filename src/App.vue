@@ -12,6 +12,7 @@ const showHeader = computed(
     !isAdmin.value &&
     !route.path.startsWith('/waiter') &&
     !route.path.startsWith('/cashier') &&
+    !route.path.startsWith('/kitchen') &&
     !['/login', '/register', '/reset-password'].includes(route.path)
 )
 

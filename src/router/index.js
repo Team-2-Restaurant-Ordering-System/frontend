@@ -54,6 +54,36 @@ const routes = [
     component: () => import('../components/waiter/Logout.vue')
   },
   {
+    path: '/kitchen',
+    name: 'KitchenDisplay',
+    component: () => import('../components/kitchen/KitchenDisplay.vue')
+  },
+  {
+    path: '/kitchen/dashboard',
+    name: 'KitchenDashboard',
+    component: () => import('../components/kitchen/KitchenDashboard.vue')
+  },
+  {
+    path: '/kitchen/settings',
+    name: 'KitchenSettings',
+    component: () => import('../components/kitchen/Settings.vue')
+  },
+  {
+    path: '/kitchen/lists',
+    name: 'Kitchen86List',
+    component: () => import('../components/kitchen/Lists.vue')
+  },
+  {
+    path: '/kitchen/order-history',
+    name: 'KitchenOrderHistory',
+    component: () => import('../components/kitchen/OrderHistory.vue')
+  },
+  {
+    path: '/kitchen/profile',
+    name: 'KitchenProfile',
+    component: () => import('../components/kitchen/MyProfile.vue')
+  },
+  {
     path: '/admin/tables',
     name: 'RestaurantTables',
     component: () => import('../pages/admin/TablesPage.vue')
@@ -197,7 +227,7 @@ function isRouteAllowedForRole(to, role, hasAnyPermission) {
   }
 
   if (role === 'kitchen') {
-    return path === '/admin/kitchen-bar'
+    return path === '/kitchen' || path.startsWith('/kitchen/') || path === '/admin/kitchen-bar'
   }
 
   if (role === 'cashier') {
