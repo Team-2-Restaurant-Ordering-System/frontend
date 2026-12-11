@@ -166,9 +166,6 @@ function formatElapsed(minutes) {
             <CookingPot :size="15" /> Orders
           </a>
           <a href="#" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
-            <ChefHat :size="15" /> Kitchen Status
-          </a>
-          <a href="#" class="flex items-center gap-2.5 rounded-md px-2.5 py-2 text-[12px] font-medium text-slate-600 hover:bg-slate-50">
             <UtensilsCrossed :size="15" /> Menu
           </a>
         </div>
