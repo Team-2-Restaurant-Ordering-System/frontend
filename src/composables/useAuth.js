@@ -17,7 +17,7 @@ const loadedPermissions = ref(false)
 export function defaultRouteForRole(roleName) {
   const role = String(roleName || '').toLowerCase()
   if (role === 'waiter') return '/waiter'
-  if (role === 'kitchen') return '/admin/kitchen-bar'
+  if (role === 'kitchen') return '/kitchen'
   if (role === 'cashier') return '/cashier'
   return '/admin'
 }

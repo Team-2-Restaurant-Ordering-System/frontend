@@ -1,10 +1,21 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
-import { RouterLink } from 'vue-router'
+import { RouterLink, useRouter } from 'vue-router'
 import KitchenBrand from './KitchenBrand.vue'
+import Notifications from '../../pages/admin/Dashbord/Notifications.vue'
+import { useAuth } from '../../composables/useAuth'
 import {
-  Bell, ChefHat, ChevronDown, ChevronRight, CircleAlert, Clock3,
-  LayoutDashboard, LogOut, RefreshCw, Settings, UserRound,
+  ChefHat,
+  ChevronRight,
+  CircleAlert,
+  Clock3,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  RefreshCw,
+  Settings,
+  UserRound,
+  X,
 } from '@lucide/vue'
 
 defineProps({
@@ -12,82 +23,204 @@ defineProps({
   pageTitle: { type: String, required: true },
 })
 
+const router = useRouter()
+const { user, roleName, logout } = useAuth()
+const mobileOpen = ref(false)
 const now = ref(new Date())
-const timeLabel = computed(() => now.value.toLocaleTimeString([], {
-  hour: '2-digit',
-  minute: '2-digit',
-  hour12: true,
-}))
-let clockInterval
 
+const timeLabel = computed(() =>
+  now.value.toLocaleTimeString([], {
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }),
+)
+
+const userInitials = computed(() => {
+  const name = user.value?.name || 'Kitchen'
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('')
+})
+
+const displayRole = computed(() => {
+  const r = roleName.value || 'kitchen'
+  return r.charAt(0).toUpperCase() + r.slice(1)
+})
+
+let clockInterval
 onMounted(() => {
-  clockInterval = window.setInterval(() => { now.value = new Date() }, 30_000)
+  clockInterval = window.setInterval(() => {
+    now.value = new Date()
+  }, 30_000)
 })
 onUnmounted(() => window.clearInterval(clockInterval))
+
+async function handleLogout() {
+  mobileOpen.value = false
+  await logout()
+  router.push('/login')
+}
+
+const navItems = [
+  { key: 'dashboard', label: 'Kitchen Dashboard', to: '/kitchen/dashboard', icon: LayoutDashboard },
+  { key: 'display', label: 'Kitchen Display (KDS)', to: '/kitchen', icon: ChefHat },
+  { key: 'lists', label: '86 List', to: '/kitchen/lists', icon: CircleAlert, badge: '86' },
+  { key: 'history', label: 'Order History', to: '/kitchen/order-history', icon: RefreshCw },
+]
+
+const accountItems = [
+  { key: 'profile', label: 'My Profile', to: '/kitchen/profile', icon: UserRound },
+  { key: 'settings', label: 'Settings', to: '/kitchen/settings', icon: Settings },
+]
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 text-slate-800">
-    <aside class="fixed inset-y-0 left-0 z-30 hidden w-56 flex-col border-r border-slate-200 bg-white px-3 pt-5 lg:flex">
-      <KitchenBrand to="/kitchen/dashboard" />
+  <div class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+    <!-- Desktop Sidebar -->
+    <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
+      <div class="flex h-16 items-center border-b border-slate-100 px-5">
+        <KitchenBrand to="/kitchen" class="w-full" />
+      </div>
 
-      <p class="px-2 pb-2 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400">Kitchen Operations</p>
-      <nav class="grid gap-1" aria-label="Kitchen operations">
-        <RouterLink to="/kitchen/dashboard" class="role-link" :class="{ 'role-link-active': activePage === 'dashboard' }"><LayoutDashboard :size="15" />Kitchen Dashboard</RouterLink>
-        <RouterLink to="/kitchen" class="role-link" :class="{ 'role-link-active': activePage === 'display' }"><ChefHat :size="15" />Kitchen Display (KDS)</RouterLink>
-        <RouterLink to="/kitchen/lists" class="role-link" :class="{ 'role-link-active': activePage === 'lists' }"><CircleAlert :size="15" />86 List <span class="ml-auto rounded bg-rose-100 px-1.5 py-0.5 text-[9px] text-rose-700">86</span></RouterLink>
-        <RouterLink to="/kitchen/order-history" class="role-link" :class="{ 'role-link-active': activePage === 'history' }"><RefreshCw :size="15" />Order History</RouterLink>
+      <nav class="flex-1 overflow-y-auto px-3 py-5" aria-label="Kitchen operations">
+        <p class="px-2.5 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Kitchen Operations</p>
+        <div class="space-y-1">
+          <RouterLink
+            v-for="item in navItems"
+            :key="item.key"
+            :to="item.to"
+            class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition"
+            :class="activePage === item.key
+              ? 'bg-emerald-800 font-semibold text-white shadow-sm'
+              : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+          >
+            <component :is="item.icon" :size="17" class="shrink-0" />
+            <span class="truncate">{{ item.label }}</span>
+            <span
+              v-if="item.badge"
+              class="ml-auto rounded-md px-1.5 py-0.5 text-[10px] font-bold"
+              :class="activePage === item.key ? 'bg-white/20 text-white' : 'bg-rose-100 text-rose-700'"
+            >
+              {{ item.badge }}
+            </span>
+          </RouterLink>
+        </div>
+
+        <div class="my-5 border-t border-slate-100"></div>
+        <p class="px-2.5 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Account</p>
+        <div class="space-y-1">
+          <RouterLink
+            v-for="item in accountItems"
+            :key="item.key"
+            :to="item.to"
+            class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition"
+            :class="activePage === item.key
+              ? 'bg-emerald-800 font-semibold text-white shadow-sm'
+              : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
+          >
+            <component :is="item.icon" :size="17" class="shrink-0" />
+            <span>{{ item.label }}</span>
+          </RouterLink>
+          <button
+            type="button"
+            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50"
+            @click="handleLogout"
+          >
+            <LogOut :size="17" class="shrink-0" />
+            <span>Logout</span>
+          </button>
+        </div>
       </nav>
 
-      <p class="mt-6 px-2 pb-2 text-[9px] font-bold uppercase tracking-[0.12em] text-slate-400">Account</p>
-      <nav class="grid gap-1" aria-label="Kitchen account">
-        <RouterLink to="/kitchen/profile" class="role-link" :class="{ 'role-link-active': activePage === 'profile' }"><UserRound :size="15" />My Profile</RouterLink>
-        <RouterLink to="/kitchen/settings" class="role-link" :class="{ 'role-link-active': activePage === 'settings' }"><Settings :size="15" />Settings</RouterLink>
-        <RouterLink to="/" class="role-link role-link-logout" style="color: #c94d3c"><LogOut :size="15" />Logout</RouterLink>
-      </nav>
-
-      <div class="mt-auto flex items-center gap-2 border-t border-slate-100 px-2 py-3 text-[9px] text-slate-500">
-        <span class="size-2 rounded-full bg-emerald-500"></span>Pass Terminals (8/8)<RefreshCw :size="12" class="ml-auto" />
+      <div class="border-t border-slate-100 p-3">
+        <div class="rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
+          <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
+            <span>Pass Terminals</span>
+            <span class="inline-flex items-center gap-1.5 text-emerald-700">
+              <span class="size-2 rounded-full bg-emerald-500"></span> 8/8 Online
+            </span>
+          </div>
+          <p class="mt-0.5 text-[11px] text-slate-400">Line Synced • Active</p>
+        </div>
       </div>
     </aside>
 
-    <main class="min-h-screen lg:pl-56">
-      <header class="sticky top-0 z-20 flex h-[62px] items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
-        <div class="flex items-center gap-2 text-[11px]"><span class="text-slate-400">Kitchen Operations</span><ChevronRight :size="13" class="text-slate-400" /><strong class="font-semibold text-slate-800">{{ pageTitle }}</strong></div>
-        <div class="flex items-center gap-3 sm:gap-5">
-          <span class="hidden items-center gap-1.5 rounded-full bg-emerald-100 px-2.5 py-1 text-[10px] font-semibold text-emerald-900 sm:inline-flex"><span class="size-1.5 rounded-full bg-emerald-700"></span>Lunch Service Active</span>
-          <span class="hidden items-center gap-1.5 text-[10px] text-slate-500 sm:flex"><Clock3 :size="13" />{{ timeLabel }}</span>
-          <button type="button" class="relative grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-50" aria-label="Notifications"><Bell :size="16" /><span class="absolute right-1.5 top-1.5 size-1.5 rounded-full bg-amber-500"></span></button>
-          <div class="flex items-center gap-2">
-            <span class="grid size-8 place-items-center rounded-full bg-slate-200 text-[10px] font-bold text-slate-700">MC</span>
-            <span class="hidden sm:block"><strong class="block text-[10px] font-semibold">Chef Marcus V.</strong><small class="text-[9px] text-slate-500">Kitchen Manager</small></span>
-            <ChevronDown :size="13" class="hidden text-slate-400 sm:block" />
+    <!-- Mobile Drawer -->
+    <div v-if="mobileOpen" class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden" @click="mobileOpen = false"></div>
+    <aside v-if="mobileOpen" class="fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-slate-200 bg-white p-3 lg:hidden">
+      <div class="mb-4 flex items-center justify-between border-b border-slate-100 px-2 pb-3">
+        <KitchenBrand to="/kitchen" class="flex-1" />
+        <button type="button" aria-label="Close navigation" class="ml-2 grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" @click="mobileOpen = false">
+          <X :size="16" />
+        </button>
+      </div>
+
+      <div class="flex-1 space-y-1 overflow-y-auto">
+        <RouterLink
+          v-for="item in [...navItems, ...accountItems]"
+          :key="item.key"
+          :to="item.to"
+          class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm"
+          :class="activePage === item.key ? 'bg-emerald-800 font-semibold text-white' : 'font-medium text-slate-600 hover:bg-slate-100'"
+          @click="mobileOpen = false"
+        >
+          <component :is="item.icon" :size="16" /> {{ item.label }}
+        </RouterLink>
+        <button
+          type="button"
+          class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 hover:bg-rose-50"
+          @click="handleLogout"
+        >
+          <LogOut :size="16" /> Logout
+        </button>
+      </div>
+    </aside>
+
+    <!-- Main Column -->
+    <div class="lg:pl-60">
+      <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
+        <div class="flex min-w-0 items-center gap-2 text-xs">
+          <button
+            type="button"
+            aria-label="Open navigation"
+            class="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 lg:hidden"
+            @click="mobileOpen = true"
+          >
+            <Menu :size="17" />
+          </button>
+          <span class="hidden text-slate-400 sm:inline">Kitchen Operations</span>
+          <ChevronRight :size="14" class="hidden text-slate-400 sm:block" />
+          <span class="truncate font-semibold text-slate-800">{{ pageTitle }}</span>
+          <span class="ml-2 hidden items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 md:inline-flex">
+            <span class="size-1.5 rounded-full bg-emerald-600"></span> Lunch Service Active
+          </span>
+        </div>
+
+        <div class="flex items-center gap-3 sm:gap-4">
+          <span class="hidden items-center gap-1.5 text-xs font-medium text-slate-500 sm:flex">
+            <Clock3 :size="14" /> {{ timeLabel }}
+          </span>
+          <Notifications />
+          <div class="hidden h-6 w-px bg-slate-200 sm:block"></div>
+          <div class="flex items-center gap-2.5">
+            <div class="grid size-8 place-items-center rounded-full bg-emerald-800 text-xs font-bold text-white">
+              {{ userInitials }}
+            </div>
+            <div class="hidden sm:block">
+              <p class="text-xs font-semibold leading-tight text-slate-800">{{ user?.name || 'Kitchen Chef' }}</p>
+              <p class="text-[11px] leading-tight text-slate-500">{{ displayRole }}</p>
+            </div>
           </div>
         </div>
       </header>
 
-      <nav class="flex gap-1 overflow-x-auto border-b border-slate-200 bg-white px-3 py-2 lg:hidden" aria-label="Kitchen navigation">
-        <RouterLink to="/kitchen/dashboard" class="mobile-link" :class="{ 'mobile-link-active': activePage === 'dashboard' }"><LayoutDashboard :size="14" />Dashboard</RouterLink>
-        <RouterLink to="/kitchen" class="mobile-link" :class="{ 'mobile-link-active': activePage === 'display' }"><ChefHat :size="14" />KDS</RouterLink>
-        <RouterLink to="/kitchen/lists" class="mobile-link" :class="{ 'mobile-link-active': activePage === 'lists' }"><CircleAlert :size="14" />86 List</RouterLink>
-        <RouterLink to="/kitchen/order-history" class="mobile-link" :class="{ 'mobile-link-active': activePage === 'history' }"><RefreshCw :size="14" />History</RouterLink>
-        <RouterLink to="/kitchen/profile" class="mobile-link" :class="{ 'mobile-link-active': activePage === 'profile' }"><UserRound :size="14" />Profile</RouterLink>
-        <RouterLink to="/kitchen/settings" class="mobile-link" :class="{ 'mobile-link-active': activePage === 'settings' }"><Settings :size="14" />Settings</RouterLink>
-      </nav>
-
-      <div class="mx-auto max-w-[1500px] p-4 sm:p-6">
+      <main class="mx-auto max-w-[1500px] p-4 sm:p-6">
         <slot />
-      </div>
-    </main>
+      </main>
+    </div>
   </div>
 </template>
-
-<style scoped>
-.role-link{display:flex;min-height:36px;align-items:center;gap:10px;border-radius:7px;padding:0 10px;color:#536057;font-size:11px;font-weight:550;text-decoration:none;white-space:nowrap}
-.role-link:not(.role-link-active):hover{background:transparent}
-.role-link-active{background:#06291b;color:#fff}
-.role-link.role-link-logout{color:#c94d3c}
-.mobile-link{display:inline-flex;flex:0 0 auto;align-items:center;gap:6px;border-radius:6px;padding:7px 9px;color:#5c685f;font-size:11px;text-decoration:none}
-.mobile-link:not(.mobile-link-active):hover{background:transparent}
-.mobile-link-active{background:#06291b;color:#fff}
-</style>
