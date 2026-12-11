@@ -64,9 +64,9 @@ const outlineBtn = 'inline-flex items-center gap-1.5 rounded-lg border border-sl
         </div>
       </div>
       <div class="flex flex-wrap gap-2">
-        <button type="button" :class="[outlineBtn, 'text-slate-700']" @click="reprint"><Printer :size="14" /> Reprint</button>
-        <button type="button" :class="[outlineBtn, 'text-rose-600']" @click="toast.show('Cash drawer opened')"><LockOpen :size="14" /> Open Drawer</button>
-        <button type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-100 px-3 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-200" @click="router.push('/admin/billing/payments')">
+        <button type="button" class="btn-3d-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700" @click="reprint"><Printer :size="14" /> Reprint</button>
+        <button type="button" class="btn-3d-danger-soft inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold" @click="toast.show('Cash drawer opened')"><LockOpen :size="14" /> Open Drawer</button>
+        <button type="button" class="btn-3d-secondary inline-flex items-center gap-1.5 rounded-lg px-3 py-2 text-xs font-semibold text-slate-700" @click="router.push('/admin/billing/payments')">
           <History :size="14" /> History ({{ store.state.receipts.length }})
         </button>
       </div>
@@ -120,8 +120,8 @@ const outlineBtn = 'inline-flex items-center gap-1.5 rounded-lg border border-sl
           </div>
         </div>
         <div class="flex justify-end gap-2">
-          <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" @click="showNew = false">Cancel</button>
-          <button type="submit" class="rounded-lg bg-[#1a3a2b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#122a1f]">Start session</button>
+          <button type="button" class="btn-3d-secondary rounded-lg px-4 py-2 text-xs font-semibold text-slate-700" @click="showNew = false">Cancel</button>
+          <button type="submit" class="btn-3d-primary rounded-lg px-4 py-2 text-xs font-semibold text-white">Start session</button>
         </div>
       </form>
     </ModalDialog>

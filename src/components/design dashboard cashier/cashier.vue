@@ -5,6 +5,7 @@ import {
   Banknote,
   Clock3,
   CreditCard,
+  LogOut,
   Minus,
   Plus,
   ReceiptText,
@@ -15,8 +16,10 @@ import {
   UtensilsCrossed,
 } from '@lucide/vue'
 import { useMenuBilling, calcTotals, money, TAX_RATE } from '../../composables/useMenuBilling'
+import { useAuth } from '../../composables/useAuth'
 
 const router = useRouter()
+const { logout } = useAuth()
 const { state, createBill } = useMenuBilling()
 const cat = ref('all')
 const search = ref('')
@@ -43,6 +46,11 @@ const itemCount = computed(() => lines.value.reduce((sum, line) => sum + line.qt
 const paidBills = computed(() => state.bills.filter((bill) => bill.status === 'paid'))
 const todaySales = computed(() => paidBills.value.reduce((sum, bill) => sum + bill.total, 0))
 const orderCount = computed(() => paidBills.value.length)
+
+async function handleLogout() {
+  await logout()
+  router.push('/login')
+}
 const totalOrderCount = computed(() => state.bills.length)
 
 function change(id, delta) {
@@ -93,10 +101,16 @@ function submit() {
             <button @click="cat = 'all'" :class="cat === 'all' ? 'bg-emerald-50 text-emerald-900' : 'text-slate-600 hover:bg-slate-50'" class="sidebar-category flex shrink-0 items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition lg:w-full"><span>All items</span><span>{{ state.items.filter((item) => item.available).length }}</span></button>
             <button v-for="category in state.categories" :key="category.id" @click="cat = category.id" :class="cat === category.id ? 'bg-emerald-50 text-emerald-900' : 'text-slate-600 hover:bg-slate-50'" class="sidebar-category flex shrink-0 items-center justify-between rounded-lg px-3 py-2 text-left text-xs font-semibold transition lg:w-full"><span>{{ category.name }}</span><span>{{ state.items.filter((item) => item.available && item.categoryId === category.id).length }}</span></button>
           </div>
-          <div class="mt-5 hidden rounded-xl bg-[#f6f7f4] p-3 lg:mt-auto lg:block">
-            <p class="text-xs font-semibold text-slate-700">Register status</p>
-            <p class="mt-1 flex items-center gap-2 text-[11px] text-slate-500"><span class="size-1.5 rounded-full bg-emerald-500"></span> Open and ready</p>
-            <p class="mt-3 text-[11px] text-slate-500">{{ orderCount }} paid {{ orderCount === 1 ? 'order' : 'orders' }} today</p>
+          <div class="mt-5 space-y-3 rounded-xl bg-[#f6f7f4] p-3 lg:mt-auto">
+            <div class="hidden lg:block">
+              <p class="text-xs font-semibold text-slate-700">Register status</p>
+              <p class="mt-1 flex items-center gap-2 text-[11px] text-slate-500"><span class="size-1.5 rounded-full bg-emerald-500"></span> Open and ready</p>
+              <p class="mt-2 text-[11px] text-slate-500">{{ orderCount }} paid {{ orderCount === 1 ? 'order' : 'orders' }} today</p>
+            </div>
+            <button type="button" class="btn-3d-danger-soft w-full" @click="handleLogout">
+              <LogOut :size="14" />
+              <span>Logout</span>
+            </button>
           </div>
         </aside>
         <div class="min-w-0">

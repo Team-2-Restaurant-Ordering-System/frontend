@@ -42,7 +42,7 @@ async function submit() {
     <form class="space-y-4" @submit.prevent="submit">
       <h1 class="text-center text-xl font-bold text-slate-900">Join Us</h1>
       <p v-if="error" role="alert" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{{ error }}</p>
-      <AuthField v-model="email" label="Email" type="email" autocomplete="email" placeholder="manager@culinaryos.com" />
+      <AuthField v-model="email" label="Email" type="email" autocomplete="email" placeholder="name@ros.com" />
       <AuthField v-model="name" label="Full Name" autocomplete="name" placeholder="Juliette Karapetyan" />
       <label class="block text-xs font-semibold text-slate-900">Role
         <select v-model="role" class="mt-1.5 w-full rounded-xl bg-slate-100 px-3.5 py-3 text-sm font-normal">
@@ -56,7 +56,7 @@ async function submit() {
         <AuthField v-model="password" label="Password" type="password" autocomplete="new-password" />
         <p class="mt-1.5 text-[11px] text-slate-400">{{ PASSWORD_HINT }}</p>
       </div>
-      <button type="submit" :disabled="loading" class="w-full rounded-xl bg-[#1a3625] py-3 text-sm font-semibold text-white hover:bg-[#244a33] disabled:opacity-50">
+      <button type="submit" :disabled="loading" class="btn-3d-primary w-full !py-2.5 !text-sm">
         {{ loading ? 'Please wait…' : 'Continue' }}
       </button>
       <div class="space-y-1 text-center text-xs text-slate-500">

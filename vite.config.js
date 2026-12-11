@@ -1,11 +1,15 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import tailwindcss from '@tailwindcss/vite'
-import { mockApiPlugin } from './mock-api/server.js'
 
 export default defineConfig({
-  plugins: [vue(), tailwindcss(), mockApiPlugin()],
+  plugins: [vue(), tailwindcss()],
   server: {
-    open: '/login', // opens the browser on the login page
+    proxy: {
+      '/api': {
+        target: 'http://127.0.0.1:8000',
+        changeOrigin: true,
+      },
+    },
   },
 })

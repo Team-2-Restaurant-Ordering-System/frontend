@@ -54,7 +54,7 @@ const meta = (s) =>
             class="w-full rounded-lg border border-slate-200 bg-slate-50/60 py-2 pl-9 pr-3 text-xs placeholder-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none"
           />
         </div>
-        <button type="button" class="grid size-9 shrink-0 place-items-center rounded-lg bg-[#1a3a2b] text-white hover:bg-[#122a1f]" aria-label="New session" title="New session" @click="emit('new')">
+        <button type="button" class="btn-3d-primary grid size-9 shrink-0 place-items-center rounded-lg text-white" aria-label="New session" title="New session" @click="emit('new')">
           <Plus :size="16" />
         </button>
       </div>
@@ -63,7 +63,7 @@ const meta = (s) =>
         <button
           type="button"
           class="rounded-full px-3 py-1 text-[11px] font-bold transition"
-          :class="tab === 'awaiting' ? 'bg-[#1a3a2b] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+          :class="tab === 'awaiting' ? 'bg-emerald-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
           @click="tab = 'awaiting'"
         >
           Awaiting Payment ({{ count('awaiting') }})
@@ -71,7 +71,7 @@ const meta = (s) =>
         <button
           type="button"
           class="rounded-full px-3 py-1 text-[11px] font-bold transition"
-          :class="tab === 'dining' ? 'bg-[#1a3a2b] text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+          :class="tab === 'dining' ? 'bg-emerald-800 text-white' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
           @click="tab = 'dining'"
         >
           Active Dining ({{ count('dining') }})
@@ -84,12 +84,12 @@ const meta = (s) =>
         <button
           type="button"
           class="flex w-full items-center gap-3 rounded-2xl border bg-white p-3 text-left shadow-sm transition hover:shadow-md"
-          :class="selectedId === s.id ? 'border-2 border-[#1a3a2b]' : 'border-slate-200/80'"
+          :class="selectedId === s.id ? 'border-2 border-emerald-800' : 'border-slate-200/80'"
           @click="selectedId = s.id"
         >
           <div
             class="grid size-10 shrink-0 place-items-center rounded-lg text-sm font-bold"
-            :class="selectedId === s.id ? 'bg-[#1a3a2b] text-white' : 'bg-slate-100 text-slate-700'"
+            :class="selectedId === s.id ? 'bg-emerald-800 text-white' : 'bg-slate-100 text-slate-700'"
           >
             {{ store.tableNumber(s) }}
           </div>

@@ -34,7 +34,7 @@ const activeClass = '!bg-emerald-50 !text-emerald-800'
     <header v-if="showHeader" class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md shadow-xs">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <!-- Brand Logo -->
-        <router-link to="/" class="flex items-center gap-2.5 transition hover:opacity-90">
+        <router-link to="/home" class="flex items-center gap-2.5 transition hover:opacity-90">
           <div class="grid size-9 place-items-center rounded-xl bg-emerald-800 text-white shadow-xs">
             <UtensilsCrossed :size="19" />
           </div>
@@ -52,7 +52,7 @@ const activeClass = '!bg-emerald-50 !text-emerald-800'
 
         <!-- Navigation Links -->
         <nav class="flex flex-wrap items-center gap-1.5">
-          <router-link to="/" :class="linkClass" :exact-active-class="activeClass">
+          <router-link to="/home" :class="linkClass" :exact-active-class="activeClass">
             <ShoppingBag :size="14" /> <span>Menu</span>
           </router-link>
           <router-link to="/preview" :class="linkClass" :active-class="activeClass">

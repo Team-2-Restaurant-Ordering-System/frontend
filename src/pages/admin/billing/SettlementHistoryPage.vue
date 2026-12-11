@@ -37,7 +37,7 @@ const summary = computed(() => {
       </div>
       <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Total collected</p>
-        <p class="mt-2 text-3xl font-bold text-[#1a3a2b]">{{ formatMoney(summary.total) }}</p>
+        <p class="mt-2 text-3xl font-bold text-emerald-800">{{ formatMoney(summary.total) }}</p>
       </div>
     </section>
 

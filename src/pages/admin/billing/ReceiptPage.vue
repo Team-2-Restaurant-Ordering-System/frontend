@@ -80,10 +80,10 @@ const printReceipt = () => window.print()
         </article>
 
         <div class="mt-4 flex gap-3 print:hidden">
-          <button type="button" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-2.5 text-xs font-bold text-slate-700 hover:bg-slate-50" @click="printReceipt">
+          <button type="button" class="btn-3d-secondary inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-slate-700" @click="printReceipt">
             <Printer :size="15" /> Print
           </button>
-          <router-link to="/admin/billing" class="inline-flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#1a3a2b] px-4 py-2.5 text-xs font-bold text-white hover:bg-[#122a1f]">
+          <router-link to="/admin/billing" class="btn-3d-primary inline-flex flex-1 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white">
             <Plus :size="15" /> Next check
           </router-link>
         </div>

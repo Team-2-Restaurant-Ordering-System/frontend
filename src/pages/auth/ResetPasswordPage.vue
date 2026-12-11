@@ -49,13 +49,13 @@ async function submit() {
       </div>
       <p v-if="error" role="alert" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{{ error }}</p>
       <p v-if="done" role="status" class="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">Your password was updated.</p>
-      <AuthField v-model="email" label="Email" type="email" autocomplete="email" placeholder="manager@culinaryos.com" />
+      <AuthField v-model="email" label="Email" type="email" autocomplete="email" placeholder="name@ros.com" />
       <AuthField v-model="password" label="New Password" type="password" autocomplete="new-password" />
       <div>
         <AuthField v-model="confirm" label="Confirm New Password" type="password" autocomplete="new-password" />
         <p class="mt-1.5 text-[11px] text-slate-500">{{ PASSWORD_HINT }}</p>
       </div>
-      <button type="submit" :disabled="loading" class="w-full rounded-xl bg-[#1a3625] py-3 text-sm font-semibold text-white hover:bg-[#244a33] disabled:opacity-50">
+      <button type="submit" :disabled="loading" class="btn-3d-primary w-full !py-2.5 !text-sm">
         {{ loading ? 'Please wait…' : 'Reset Password' }}
       </button>
       <p class="text-center text-xs text-slate-500">Remember your password? <router-link to="/login" class="font-semibold text-slate-900">Log in</router-link></p>

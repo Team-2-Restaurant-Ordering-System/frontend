@@ -1,6 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useAuth } from '../../composables/useAuth'
 import {
   Armchair,
   Bell,
@@ -32,20 +33,22 @@ defineProps({
 const route = useRoute()
 const router = useRouter()
 const toast = useToast()
+const { user, roleName, hasAnyPermission, logout } = useAuth()
 const sidebarOpen = ref(false)
 const menuOpen = ref(route.path.startsWith('/admin/menu-management'))
-const billingOpen = ref(route.path.startsWith('/admin/billing'))
+const billingOpen = ref(route.path.startsWith('/admin/billing') || route.path === '/cashier')
 
 const operationLinks = [
-  { label: 'Dashboard', icon: LayoutDashboard, to: '/admin', exact: true },
-  { label: 'Restaurant Tables', icon: CookingPot, to: '/admin/tables' },
-  { label: 'Dining Sessions', icon: Armchair, to: '/admin/sessions' },
-  { label: 'Orders', icon: ReceiptText, to: '/admin/orders' },
-  { label: 'Kitchen & Bar', icon: UtensilsCrossed, to: '/admin/kitchen-bar' },
+  { label: 'Dashboard', icon: LayoutDashboard, to: '/admin', exact: true, permissions: ['view_dashboard'] },
+  { label: 'Restaurant Tables', icon: CookingPot, to: '/admin/tables', permissions: ['manage_tables', 'create_orders'] },
+  { label: 'Dining Sessions', icon: Armchair, to: '/admin/sessions', permissions: ['manage_tables', 'create_orders'] },
+  { label: 'Orders', icon: ReceiptText, to: '/admin/orders', permissions: ['view_orders'] },
+  { label: 'Kitchen & Bar', icon: UtensilsCrossed, to: '/admin/kitchen-bar', permissions: ['manage_kitchen', 'view_orders'] },
   {
     label: 'Billing & Cashier',
     icon: WalletCards,
     key: 'billing',
+    permissions: ['manage_payments'],
     children: [
       { label: 'Billing & Checkout', to: '/admin/billing', exact: true },
       { label: 'Payment History', to: '/admin/billing/payments' },
@@ -60,26 +63,50 @@ const managementLinks = [
     label: 'Menu Management',
     icon: ChefHat,
     key: 'menu',
+    permissions: ['manage_menu', 'manage_categories'],
     children: [
       { label: 'Categories', to: '/admin/menu-management/categories' },
       { label: 'Menu Items', to: '/admin/menu-management/items' }
     ]
   },
-  { label: 'Staff Management', icon: Users, to: '/admin/staff', exact: true },
-  { label: 'Roles & Permissions', icon: ShieldCheck, to: '/admin/staff?tab=roles' },
-  { label: 'Reports', icon: ChartNoAxesCombined, to: '/admin/staff?tab=reports' },
-  { label: 'Audit Logs', icon: FileText, to: '/admin/staff?tab=audit' }
+  { label: 'Staff Management', icon: Users, to: '/admin/staff', exact: true, permissions: ['manage_users'] },
+  { label: 'Roles & Permissions', icon: ShieldCheck, to: '/admin/staff?tab=roles', permissions: ['manage_roles', 'manage_permissions'] },
+  { label: 'Reports', icon: ChartNoAxesCombined, to: '/admin/staff?tab=reports', permissions: ['view_reports'] },
+  { label: 'Audit Logs', icon: FileText, to: '/admin/staff?tab=audit', permissions: ['view_audit_logs'] }
 ]
 
 const accountLinks = [
-  { label: 'Notifications', icon: Bell, to: '/admin/staff?tab=notifications' },
-  { label: 'My Profile', icon: CircleUser, to: '/admin/staff?tab=profile' },
-  { label: 'Settings', icon: Settings, to: '/admin/settings' }
+  { label: 'Notifications', icon: Bell, to: '/admin/staff?tab=notifications', permissions: [] },
+  { label: 'My Profile', icon: CircleUser, to: '/admin/staff?tab=profile', permissions: [] },
+  { label: 'Settings', icon: Settings, to: '/admin/settings', permissions: ['view_dashboard'] }
 ]
 
-function handleLogout() {
+const visibleOperationLinks = computed(() =>
+  operationLinks.filter((item) => !item.permissions?.length || hasAnyPermission(...item.permissions))
+)
+
+const visibleManagementLinks = computed(() =>
+  managementLinks.filter((item) => !item.permissions?.length || hasAnyPermission(...item.permissions))
+)
+
+const visibleAccountLinks = computed(() =>
+  accountLinks.filter((item) => !item.permissions?.length || hasAnyPermission(...item.permissions))
+)
+
+const userInitials = computed(() => {
+  const name = user.value?.name || 'Marcus Vance'
+  return name
+    .split(' ')
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((p) => p[0].toUpperCase())
+    .join('')
+})
+
+async function handleLogout() {
   sidebarOpen.value = false
-  router.push('/')
+  await logout()
+  router.push('/login')
 }
 
 function isActive(item) {
@@ -96,6 +123,7 @@ function isActive(item) {
   if (item.to === '/admin/staff') {
     return route.path === '/admin/staff' && (!route.query.tab || route.query.tab === 'staff')
   }
+  if (targetPath === '/admin/billing' && route.path === '/cashier') return true
   if (item.exact) return route.path === targetPath
   if (item.to === '/admin/billing/receipts' && route.path.startsWith('/admin/billing/receipts')) {
     return true
@@ -146,7 +174,7 @@ function isActive(item) {
 
         <!-- Back to Customer View Link -->
         <router-link
-          to="/"
+          to="/home"
           class="btn-3d-secondary !px-2.5 !py-1.5"
         >
           <span>Customer View</span>
@@ -168,11 +196,11 @@ function isActive(item) {
         <!-- User Profile Pill -->
         <div class="flex items-center gap-2.5">
           <div class="grid size-8 place-items-center rounded-full bg-gradient-to-tr from-emerald-700 to-teal-500 text-xs font-bold text-white shadow-sm">
-            MV
+            {{ userInitials }}
           </div>
           <div class="hidden text-left sm:block">
-            <p class="text-xs font-bold text-slate-800">Marcus Vance</p>
-            <p class="text-[11px] text-slate-500">Head Floor Manager</p>
+            <p class="text-xs font-bold text-slate-800">{{ user?.name || 'Marcus Vance' }}</p>
+            <p class="text-[11px] capitalize text-slate-500">{{ roleName || 'Head Floor Manager' }}</p>
           </div>
           <ChevronDown :size="14" class="hidden text-slate-400 sm:block" />
         </div>
@@ -194,12 +222,12 @@ function isActive(item) {
       <div class="flex h-full flex-col justify-between overflow-y-auto p-4">
         <nav class="space-y-6" aria-label="Admin Navigation">
           <!-- Operations Group -->
-          <div>
+          <div v-if="visibleOperationLinks.length">
             <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Operations
             </p>
             <div class="space-y-1">
-              <template v-for="item in operationLinks" :key="item.label">
+              <template v-for="item in visibleOperationLinks" :key="item.label">
                 <div v-if="item.children">
                   <button
                     type="button"
@@ -256,12 +284,12 @@ function isActive(item) {
           </div>
 
           <!-- Management Group -->
-          <div>
+          <div v-if="visibleManagementLinks.length">
             <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
               Management
             </p>
             <div class="space-y-1">
-              <template v-for="item in managementLinks" :key="item.label">
+              <template v-for="item in visibleManagementLinks" :key="item.label">
                 <div v-if="item.children">
                   <button
                     type="button"
@@ -323,7 +351,7 @@ function isActive(item) {
               Account
             </p>
             <div class="space-y-1">
-              <template v-for="item in accountLinks" :key="item.label">
+              <template v-for="item in visibleAccountLinks" :key="item.label">
                 <router-link
                   v-if="item.to"
                   :to="item.to"

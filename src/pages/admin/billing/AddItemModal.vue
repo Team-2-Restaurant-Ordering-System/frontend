@@ -56,7 +56,7 @@ function add(item) {
     </ul>
 
     <div class="mt-4 flex justify-end">
-      <button type="button" class="rounded-lg bg-[#1a3a2b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#122a1f]" @click="emit('close')">Done</button>
+      <button type="button" class="btn-3d-primary rounded-lg px-4 py-2 text-xs font-semibold text-white" @click="emit('close')">Done</button>
     </div>
   </ModalDialog>
 </template>

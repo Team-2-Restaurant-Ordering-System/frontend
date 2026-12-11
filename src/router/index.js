@@ -1,8 +1,10 @@
 import { createRouter, createWebHistory } from 'vue-router'
+import { useAuth } from '../composables/useAuth'
 import HomePage from '../pages/home/HomePage.vue'
 
 const routes = [
-  { path: '/', name: 'Home', component: HomePage },
+  { path: '/', redirect: '/login' },
+  { path: '/home', name: 'Home', component: HomePage },
   { path: '/register', name: 'Register', component: () => import('../pages/auth/RegisterPage.vue') },
   { path: '/login', name: 'Login', component: () => import('../pages/auth/LoginPage.vue') },
   { path: '/reset-password', name: 'ResetPassword', component: () => import('../pages/auth/ResetPasswordPage.vue') },
@@ -149,7 +151,7 @@ const routes = [
   { path: '/register', name: 'Register', component: () => import('../pages/auth/RegisterPage.vue') },
   // ---- Additional feature routes ----
   { path: '/menu', name: 'Menu', component: () => import('../pages/menu/MenuPage.vue') },
-  { path: '/cashier', name: 'Cashier', component: () => import('../components/design dashboard cashier/cashier.vue') },
+  { path: '/cashier', name: 'Cashier', component: () => import('../pages/admin/billing/BillingCheckoutPage.vue') },
   { path: '/billing', name: 'Billing', component: () => import('../pages/billing/BillingPage.vue') },
   { path: '/payment/:id', name: 'Payment', component: () => import('../pages/payment/PaymentPage.vue') },
   { path: '/receipt/:id', name: 'LegacyReceipt', component: () => import('../pages/receipt/ReceiptPage.vue') }
@@ -160,18 +162,90 @@ const router = createRouter({
   routes
 })
 
-// Admin pages need a login first
-router.beforeEach((to) => {
-  if (to.path.startsWith('/admin') && !localStorage.getItem('token')) {
-    return { name: 'Login' }
+function requiredPermissionsForRoute(to) {
+  const path = to.path
+  if (path === '/admin') return ['view_dashboard']
+  if (path.startsWith('/admin/tables') || path.startsWith('/admin/sessions')) {
+    return ['manage_tables', 'create_orders']
   }
-})
-// Every page needs a login, except these
-const publicPages = ['Login', 'Register', 'ResetPassword']
+  if (path.startsWith('/admin/kitchen-bar')) return ['manage_kitchen', 'view_orders']
+  if (path.startsWith('/admin/orders')) return ['view_orders']
+  if (path.startsWith('/admin/menu-management')) return ['manage_menu', 'manage_categories']
+  if (path.startsWith('/admin/billing') || path.startsWith('/cashier')) return ['manage_payments']
+  if (path.startsWith('/admin/staff')) {
+    const tab = to.query?.tab
+    if (tab === 'notifications' || tab === 'profile') return []
+    if (tab === 'roles') return ['manage_roles', 'manage_permissions']
+    if (tab === 'reports') return ['view_reports']
+    if (tab === 'audit') return ['view_audit_logs']
+    return ['manage_users']
+  }
+  if (path.startsWith('/admin/settings')) return ['view_dashboard']
+  if (path.startsWith('/waiter')) return ['create_orders', 'view_orders']
+  return []
+}
 
-router.beforeEach((to) => {
-  if (!publicPages.includes(to.name) && !localStorage.getItem('token')) {
-    return { name: 'Login' }
+function isRouteAllowedForRole(to, role, hasAnyPermission) {
+  const path = to.path
+
+  if (role === 'admin') {
+    return path === '/admin' || path.startsWith('/admin/')
   }
+
+  if (role === 'waiter') {
+    return path === '/waiter' || path.startsWith('/waiter/')
+  }
+
+  if (role === 'kitchen') {
+    return path === '/admin/kitchen-bar'
+  }
+
+  if (role === 'cashier') {
+    return (
+      path === '/cashier' ||
+      path.startsWith('/cashier/') ||
+      path.startsWith('/admin/billing') ||
+      path === '/admin/orders' ||
+      path.startsWith('/admin/orders/') ||
+      path === '/admin/kitchen-bar' ||
+      path === '/billing' ||
+      path.startsWith('/payment/') ||
+      path.startsWith('/receipt/')
+    )
+  }
+
+  // Fallback for any custom role using permissions
+  const required = requiredPermissionsForRoute(to)
+  return required.length === 0 || hasAnyPermission(...required)
+}
+
+router.beforeEach(async (to) => {
+  const publicRoutes = ['/login', '/register', '/reset-password', '/home', '/menu', '/preview']
+  const { isAuthenticated, fetchUser, hasAnyPermission, roleName, defaultRouteForRole } = useAuth()
+
+  if (!isAuthenticated.value) {
+    if (publicRoutes.includes(to.path)) {
+      return true
+    }
+    return { path: '/login', query: { redirect: to.fullPath } }
+  }
+
+  if (publicRoutes.includes(to.path)) {
+    return true
+  }
+
+  await fetchUser()
+
+  const role = roleName.value
+  const homeRoute = defaultRouteForRole(role)
+
+  if (!isRouteAllowedForRole(to, role, hasAnyPermission)) {
+    if (to.path !== homeRoute) {
+      return homeRoute
+    }
+  }
+
+  return true
 })
+
 export default router

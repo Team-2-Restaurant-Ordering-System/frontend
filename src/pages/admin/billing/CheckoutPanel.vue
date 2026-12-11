@@ -148,7 +148,7 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
     <!-- Header -->
     <div class="flex items-start justify-between gap-3 border-b border-slate-100 bg-slate-50/70 px-5 py-4">
       <div class="flex items-center gap-3">
-        <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#1a3a2b] text-base font-bold text-white">{{ badge }}</div>
+        <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-emerald-800 text-base font-bold text-white">{{ badge }}</div>
         <div>
           <div class="flex flex-wrap items-baseline gap-x-2">
             <h2 class="text-xl font-bold text-slate-900">{{ s.table }}</h2>
@@ -191,7 +191,7 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
             <tbody>
               <tr v-for="(l, i) in s.lines" :key="l.name + i" class="border-b border-slate-100 align-top" :class="l.paid ? 'opacity-50' : ''">
                 <td v-if="mode === 'item'" class="py-3 pl-2">
-                  <input type="checkbox" class="size-4 accent-[#1a3a2b]" :disabled="l.paid" :checked="selected.includes(i)" :aria-label="`Select ${l.name}`" @change="toggleLine(i)" />
+                  <input type="checkbox" class="size-4 accent-emerald-800" :disabled="l.paid" :checked="selected.includes(i)" :aria-label="`Select ${l.name}`" @change="toggleLine(i)" />
                 </td>
                 <td class="py-3 pl-2 text-xs font-bold text-slate-800">
                   <div class="flex items-center gap-1">
@@ -225,9 +225,9 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
             <span class="text-slate-500">Current: {{ modeLabel }}</span>
           </div>
           <div class="grid grid-cols-3 gap-2">
-            <button type="button" class="rounded-lg px-2 py-2.5 text-xs font-semibold transition" :class="mode === 'single' ? 'bg-[#1a3a2b] text-white' : 'bg-white text-slate-700 hover:bg-slate-50'" @click="mode = 'single'">Single Payer</button>
-            <button type="button" class="rounded-lg px-2 py-2.5 text-xs font-semibold transition" :class="mode === 'even' ? 'bg-[#1a3a2b] text-white' : 'bg-white text-slate-700 hover:bg-slate-50'" @click="mode = 'even'">Split Evenly ({{ remainingShares }})</button>
-            <button type="button" class="rounded-lg px-2 py-2.5 text-xs font-semibold transition" :class="mode === 'item' ? 'bg-[#1a3a2b] text-white' : 'bg-white text-slate-700 hover:bg-slate-50'" @click="mode = 'item'">Split by Item</button>
+            <button type="button" class="rounded-lg px-2 py-2.5 text-xs font-semibold transition" :class="mode === 'single' ? 'bg-emerald-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'" @click="mode = 'single'">Single Payer</button>
+            <button type="button" class="rounded-lg px-2 py-2.5 text-xs font-semibold transition" :class="mode === 'even' ? 'bg-emerald-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'" @click="mode = 'even'">Split Evenly ({{ remainingShares }})</button>
+            <button type="button" class="rounded-lg px-2 py-2.5 text-xs font-semibold transition" :class="mode === 'item' ? 'bg-emerald-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-50'" @click="mode = 'item'">Split by Item</button>
           </div>
           <p v-if="mode === 'item' && !selected.length && balance > 0" class="mt-2 text-[11px] text-slate-500">Tick the items this guest is paying for.</p>
           <p v-if="mode === 'even' && balance > 0" class="mt-2 text-[11px] text-slate-500">Each guest pays {{ formatMoney(store.evenAmount(s)) }} before tip.</p>
@@ -274,7 +274,7 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
             :key="t"
             type="button"
             class="rounded-lg px-1 py-2 text-xs font-semibold transition"
-            :class="tipChoice === t ? 'bg-[#1a3a2b] text-white' : 'bg-white text-slate-700 hover:bg-slate-100'"
+            :class="tipChoice === t ? 'bg-emerald-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'"
             @click="tipChoice = t"
           >
             {{ t === 'custom' ? 'Custom' : t + '%' }}
@@ -289,7 +289,7 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
             :key="i.key"
             type="button"
             class="flex items-center gap-2 rounded-lg px-3 py-3 text-left text-xs font-semibold leading-tight transition"
-            :class="method === i.key ? 'bg-[#1a3a2b] text-white' : 'bg-white text-slate-700 hover:bg-slate-100'"
+            :class="method === i.key ? 'bg-emerald-800 text-white' : 'bg-white text-slate-700 hover:bg-slate-100'"
             @click="method = i.key"
           >
             <component :is="i.icon" :size="16" class="shrink-0" />
@@ -309,8 +309,7 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
 
         <button
           type="button"
-          class="flex w-full items-center justify-between rounded-xl px-4 py-4 text-white transition disabled:cursor-not-allowed disabled:opacity-60"
-          :class="balance <= 0 ? 'bg-emerald-700' : 'bg-[#1a3a2b] hover:bg-[#122a1f]'"
+          class="btn-3d-primary flex w-full items-center justify-between rounded-xl px-4 py-4 text-white disabled:cursor-not-allowed disabled:opacity-60"
           :disabled="!canCharge"
           @click="charge"
         >
@@ -322,12 +321,12 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
         </button>
 
         <div class="mt-2 grid grid-cols-2 gap-2">
-          <button type="button" class="flex items-center justify-center gap-2 rounded-xl bg-white px-2 py-3 text-xs font-semibold text-slate-700 hover:bg-slate-100" @click="toast.show('Check sent to Epson TM-T88VI')">
+          <button type="button" class="btn-3d-secondary flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold text-slate-700" @click="toast.show('Check sent to Epson TM-T88VI')">
             <Printer :size="15" /> Print Check
           </button>
           <button
             type="button"
-            class="flex items-center justify-center gap-2 rounded-xl bg-[#b03a1e] px-2 py-3 text-xs font-semibold text-white transition hover:bg-[#942f17] disabled:cursor-not-allowed disabled:opacity-40"
+            class="btn-3d-danger flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
             :disabled="balance > 0.005 || s.lines.length === 0"
             :title="balance > 0.005 ? 'Collect the full balance first' : 'Settle and close this session'"
             @click="settle"
@@ -348,8 +347,8 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
           <input id="disc" v-model="discountInput" type="number" min="0" max="100" :class="input" autofocus />
         </div>
         <div class="flex justify-end gap-2">
-          <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" @click="close">Cancel</button>
-          <button type="submit" class="rounded-lg bg-[#1a3a2b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#122a1f]">Apply</button>
+          <button type="button" class="btn-3d-secondary rounded-lg px-4 py-2 text-xs font-semibold text-slate-700" @click="close">Cancel</button>
+          <button type="submit" class="btn-3d-primary rounded-lg px-4 py-2 text-xs font-semibold text-white">Apply</button>
         </div>
       </form>
     </ModalDialog>
@@ -361,8 +360,8 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
           <input id="tbl" v-model="tableInput" maxlength="24" :class="input" autofocus />
         </div>
         <div class="flex justify-end gap-2">
-          <button type="button" class="rounded-lg border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-50" @click="close">Cancel</button>
-          <button type="submit" class="rounded-lg bg-[#1a3a2b] px-4 py-2 text-xs font-semibold text-white hover:bg-[#122a1f]">Move</button>
+          <button type="button" class="btn-3d-secondary rounded-lg px-4 py-2 text-xs font-semibold text-slate-700" @click="close">Cancel</button>
+          <button type="submit" class="btn-3d-primary rounded-lg px-4 py-2 text-xs font-semibold text-white">Move</button>
         </div>
       </form>
     </ModalDialog>

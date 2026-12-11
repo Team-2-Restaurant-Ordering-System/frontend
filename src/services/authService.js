@@ -1,4 +1,3 @@
-// Uses the local test API by default. Set VITE_API_URL in .env.local for the real backend.
 const API_URL = import.meta.env?.VITE_API_URL || '/api'
 
 async function post(path, body) {
@@ -12,6 +11,6 @@ async function post(path, body) {
   return data
 }
 
-export const login = (email, password) => post('/auth/login', { email, password })
+export const login = (email, password) => post('/login', { email, password })
 export const register = (user) => post('/auth/register', user)
 export const resetPassword = (email, password) => post('/auth/reset-password', { email, password })
