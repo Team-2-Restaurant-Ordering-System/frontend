@@ -1,18 +1,38 @@
 <script setup>
-import { useRoute } from 'vue-router'
-import { UtensilsCrossed, ShieldCheck, ShoppingBag, Receipt, Sparkles } from '@lucide/vue'
+import { computed } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
+import { UtensilsCrossed, ShieldCheck, ShoppingBag, Receipt, LogIn, LogOut, UserPlus } from '@lucide/vue'
 
 const route = useRoute()
+const router = useRouter()
+
+const isAdmin = computed(() => route.path.startsWith('/admin'))
+const showHeader = computed(
+  () =>
+    !isAdmin.value &&
+    !route.path.startsWith('/waiter') &&
+    !route.path.startsWith('/cashier') &&
+    !['/login', '/register', '/reset-password'].includes(route.path)
+)
+
+// Checked again every time the page changes
+const isLoggedIn = computed(() => Boolean(route.fullPath && localStorage.getItem('token')))
+
+function logout() {
+  localStorage.removeItem('token')
+  router.push('/login')
+}
+
+const linkClass =
+  'inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 sm:px-3'
+const activeClass = '!bg-emerald-50 !text-emerald-800'
 </script>
 
 <template>
   <div class="min-h-screen bg-slate-50/70 font-sans text-slate-800 antialiased selection:bg-emerald-600 selection:text-white">
     <!-- Clean Public Navigation Header -->
-    <header 
-      v-if="!route.path.startsWith('/admin') && !route.path.startsWith('/waiter') && !route.path.startsWith('/cashier')"
-      class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md shadow-xs"
-    >
-      <div class="mx-auto flex max-w-6xl items-center justify-between px-4 py-3 sm:px-6">
+    <header v-if="showHeader" class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md shadow-xs">
+      <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <!-- Brand Logo -->
         <router-link to="/" class="flex items-center gap-2.5 transition hover:opacity-90">
           <div class="grid size-9 place-items-center rounded-xl bg-emerald-800 text-white shadow-xs">
@@ -24,48 +44,45 @@ const route = useRoute()
           </div>
         </router-link>
 
-        <!-- Current Seating Pill (Desktop) -->
-        <div class="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-medium text-slate-700 sm:flex">
+        <!-- Current Seating Pill -->
+        <div class="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-medium text-slate-700 lg:flex">
           <span class="size-2 rounded-full bg-emerald-500 animate-pulse"></span>
           <span>Table <strong class="text-slate-900">T-04</strong> · Dine-in</span>
         </div>
 
         <!-- Navigation Links -->
-        <nav class="flex items-center gap-1.5 sm:gap-2">
-          <router-link 
-            to="/" 
-            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-            active-class="!bg-emerald-50 !text-emerald-800 border border-emerald-200"
-          >
-            <ShoppingBag :size="14" />
-            <span>Menu</span>
+        <nav class="flex flex-wrap items-center gap-1.5">
+          <router-link to="/" :class="linkClass" :exact-active-class="activeClass">
+            <ShoppingBag :size="14" /> <span>Menu</span>
           </router-link>
-
-          <router-link 
-            to="/preview" 
-            class="inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-semibold text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
-            active-class="!bg-emerald-50 !text-emerald-800 border border-emerald-200"
-          >
-            <Receipt :size="14" />
-            <span>Order Tracker</span>
+          <router-link to="/preview" :class="linkClass" :active-class="activeClass">
+            <Receipt :size="14" /> <span>Order Tracker</span>
           </router-link>
 
           <div class="mx-1 h-5 w-px bg-slate-200"></div>
 
-          <router-link 
-            to="/admin" 
-            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800 shadow-xs"
-          >
-            <ShieldCheck :size="14" />
-            <span class="hidden sm:inline">Staff Portal</span>
-            <span class="sm:hidden">Staff</span>
-          </router-link>
+          <template v-if="isLoggedIn">
+            <router-link to="/admin" :class="linkClass">
+              <ShieldCheck :size="14" /> <span>Staff Portal</span>
+            </router-link>
+            <button type="button" :class="linkClass" @click="logout">
+              <LogOut :size="14" /> <span>Logout</span>
+            </button>
+          </template>
+
+          <template v-else>
+            <router-link to="/login" :class="linkClass">
+              <LogIn :size="14" /> <span>Login</span>
+            </router-link>
+            <router-link to="/register" class="inline-flex items-center gap-1.5 rounded-lg bg-slate-900 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-slate-800">
+              <UserPlus :size="14" /> <span>Register</span>
+            </router-link>
+          </template>
         </nav>
       </div>
     </header>
 
-    <!-- Main Container -->
-    <main :class="route.path.startsWith('/admin') ? 'w-full p-0' : 'w-full'">
+    <main :class="isAdmin ? 'w-full p-0' : 'w-full'">
       <router-view />
     </main>
   </div>

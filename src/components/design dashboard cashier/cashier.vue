@@ -183,7 +183,7 @@ function submit() {
         </div>
         <div v-if="state.bills.length" class="divide-y divide-slate-100">
           <div v-for="bill in state.bills.slice(0, 5)" :key="bill.id" class="flex flex-wrap items-center justify-between gap-3 px-5 py-3">
-            <div><p class="text-sm font-semibold text-slate-800">Order #{{ bill.billNo }} · {{ bill.tableNo }}</p><p class="mt-1 text-xs text-slate-500">{{ new Date(bill.createdAt).toLocaleString() }}</p></div>
+            <div><p class="text-sm font-semibold text-slate-800">Order #{{ bill.billNo }} Â· {{ bill.tableNo }}</p><p class="mt-1 text-xs text-slate-500">{{ new Date(bill.createdAt).toLocaleString() }}</p></div>
             <div class="flex items-center gap-3"><span class="text-sm font-bold text-slate-800">{{ money(bill.total) }}</span><span :class="bill.status === 'paid' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'" class="rounded-full px-2.5 py-1 text-[11px] font-semibold capitalize">{{ bill.status }}</span></div>
           </div>
         </div>
