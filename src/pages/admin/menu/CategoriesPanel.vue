@@ -1,18 +1,27 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { Pencil, Plus, Trash2 } from '@lucide/vue'
 import { useMenuStore } from '../../../composables/useMenuStore.js'
 import ModalDialog from '../../../components/admin/ModalDialog.vue'
 import ConfirmDialog from '../../../components/admin/ConfirmDialog.vue'
 import CategoryForm from './CategoryForm.vue'
+import { fetchCategories, addCategories } from '../../../services/category.js'
 
 const emit = defineEmits(['view-items'])
 const store = useMenuStore()
+const categories = ref([])
 
 // modal = null | { type: 'add' } | { type: 'edit', category } | { type: 'delete', category }
 const modal = ref(null)
 const close = () => (modal.value = null)
 const countFor = (id) => store.state.items.filter((i) => i.categoryId === id).length
+
+onMounted(()=>{
+  fetchCategories().then((data)=>{
+    categories.value = data.data || []
+    console.log("Fetch category: ", data)
+  })
+})
 </script>
 
 <template>
@@ -35,7 +44,7 @@ const countFor = (id) => store.state.items.filter((i) => i.categoryId === id).le
 
     <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
       <div
-        v-for="c in store.state.categories"
+        v-for="c in categories"
         :key="c.id"
         class="flex flex-col rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md"
       >
