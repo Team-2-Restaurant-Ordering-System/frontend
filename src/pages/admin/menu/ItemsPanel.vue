@@ -1,11 +1,18 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Pencil, Plus, Search, Trash2, UtensilsCrossed } from '@lucide/vue'
 import { useMenuStore } from '../../../composables/useMenuStore.js'
 import { formatMoney } from '../../../utils/format.js'
 import ModalDialog from '../../../components/admin/ModalDialog.vue'
 import ConfirmDialog from '../../../components/admin/ConfirmDialog.vue'
 import ItemForm from './ItemForm.vue'
+import { fetchCategories } from '../../../services/category.js'
+import {
+  fetchMenuItems,
+  createMenuItem,
+  updateMenuItem,
+  deleteMenuItem,
+} from '../../../services/menuItem.js'
 
 // v-model:category-filter lets the Categories tab jump here with a filter applied.
 const categoryFilter = defineModel('categoryFilter', { type: String, default: 'all' })
@@ -13,9 +20,87 @@ const categoryFilter = defineModel('categoryFilter', { type: String, default: 'a
 const store = useMenuStore()
 const search = ref('')
 const modal = ref(null) // { type: 'add' | 'edit' | 'delete', item? }
+const error = ref('')
 const close = () => (modal.value = null)
 
 const catName = (id) => store.state.categories.find((c) => c.id === id)?.name ?? '—'
+
+const mapMenuItem = (item) => ({
+  id: item.id,
+  categoryId: item.category_id ?? item.category?.id ?? item.categoryId,
+  name: item.name,
+  price: Number(item.price),
+  description: item.description || '',
+  imageUrl: item.image ?? item.imageUrl ?? '',
+  available: item.status ? item.status === 'available' : item.available ?? true,
+  itemType: item.item_type ?? 'food',
+})
+
+const toPayload = (data) => ({
+  category_id: data.categoryId,
+  name: data.name,
+  description: data.description,
+  price: data.price,
+  image: data.imageUrl || null,
+  item_type: data.itemType || 'food',
+  status: data.available ? 'available' : 'unavailable',
+})
+
+onMounted(async () => {
+  try {
+    const [categoryResponse, itemResponse] = await Promise.all([
+      fetchCategories(),
+      fetchMenuItems(),
+    ])
+    store.state.categories = categoryResponse.data || []
+    store.state.items = (itemResponse.data || []).map(mapMenuItem)
+  } catch (err) {
+    error.value = err.message || 'Unable to load menu items.'
+  }
+})
+
+async function addItem(data) {
+  try {
+    const response = await createMenuItem(toPayload(data))
+    store.state.items.push(mapMenuItem(response.data))
+    close()
+  } catch (err) {
+    error.value = err.message || 'Unable to add menu item.'
+  }
+}
+
+async function editItem(item, data) {
+  try {
+    const response = await updateMenuItem(item.id, toPayload({ ...data, itemType: item.itemType }))
+    const updated = mapMenuItem(response.data || { ...item, ...data })
+    const index = store.state.items.findIndex((entry) => entry.id === item.id)
+    if (index !== -1) store.state.items[index] = updated
+    close()
+  } catch (err) {
+    error.value = err.message || 'Unable to update menu item.'
+  }
+}
+
+async function removeItem(item) {
+  try {
+    await deleteMenuItem(item.id)
+    store.state.items = store.state.items.filter((entry) => entry.id !== item.id)
+    close()
+  } catch (err) {
+    error.value = err.message || 'Unable to delete menu item.'
+  }
+}
+
+async function toggleAvailability(item) {
+  try {
+    await updateMenuItem(item.id, {
+      status: item.available ? 'unavailable' : 'available',
+    })
+    item.available = !item.available
+  } catch (err) {
+    error.value = err.message || 'Unable to update menu item availability.'
+  }
+}
 
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
@@ -63,6 +148,10 @@ const filtered = computed(() => {
       </div>
     </div>
 
+    <p v-if="error" class="border-b border-rose-100 bg-rose-50 px-5 py-2 text-xs font-semibold text-rose-600">
+      {{ error }}
+    </p>
+
     <div class="w-full overflow-x-auto">
       <table class="w-full min-w-[720px] text-left text-xs">
         <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
@@ -96,7 +185,7 @@ const filtered = computed(() => {
                 class="inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-[11px] font-semibold"
                 :class="i.available ? 'border-emerald-200/60 bg-emerald-50 text-emerald-700' : 'border-rose-200/60 bg-rose-50 text-rose-700'"
                 title="Click to toggle availability"
-                @click="store.toggleAvailability(i.id)"
+                @click="toggleAvailability(i)"
               >
                 <span class="size-1.5 rounded-full" :class="i.available ? 'bg-emerald-500' : 'bg-rose-500'"></span>
                 {{ i.available ? 'Available' : 'Sold out' }}
@@ -127,7 +216,7 @@ const filtered = computed(() => {
         :categories="store.state.categories"
         :default-category-id="categoryFilter !== 'all' ? categoryFilter : ''"
         @cancel="close"
-        @submit="(d) => { store.addItem(d); close() }"
+        @submit="addItem"
       />
     </ModalDialog>
 
@@ -136,7 +225,7 @@ const filtered = computed(() => {
         :initial="modal.item"
         :categories="store.state.categories"
         @cancel="close"
-        @submit="(d) => { store.updateItem(modal.item.id, d); close() }"
+        @submit="(data) => editItem(modal.item, data)"
       />
     </ModalDialog>
 
@@ -145,7 +234,7 @@ const filtered = computed(() => {
       title="Delete item"
       :message="`Delete &quot;${modal.item.name}&quot;? This cannot be undone.`"
       @cancel="close"
-      @confirm="() => { store.deleteItem(modal.item.id); close() }"
+      @confirm="() => removeItem(modal.item)"
     />
   </section>
 </template>

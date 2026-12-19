@@ -1,17 +1,63 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AdminLayout from '../../../components/admin/AdminLayout.vue'
 import { Check, Clock3, Search } from '@lucide/vue'
+import { fetchOrders, updateOrderStatus } from '../../../services/order.js'
 
 const search = ref('')
 const activeStation = ref('All stations')
-const orders = ref([
-  { id: 'ORD-1094', table: 'T-02 Main', station: 'Kitchen', items: 'Pan-Seared Halibut ×2, Ribeye Steak ×1', elapsed: 18, status: 'Ready' },
-  { id: 'ORD-1093', table: 'P-01 Patio', station: 'Kitchen', items: 'Truffle Tagliatelle ×2, Burrata Salad', elapsed: 12, status: 'In progress' },
-  { id: 'ORD-1092', table: 'T-04 Main', station: 'Kitchen', items: 'Wagyu Burger ×1, Sweet Potato Fries', elapsed: 8, status: 'Pending' },
-  { id: 'ORD-1091', table: 'BAR-03 Lounge', station: 'Bar', items: 'Smoked Old Fashioned ×2, Sparkling Water', elapsed: 6, status: 'In progress' },
-  { id: 'ORD-1090', table: 'T-08 Main', station: 'Bar', items: 'House Lemonade ×3, Espresso ×1', elapsed: 4, status: 'Pending' },
-])
+const orders = ref([])
+const error = ref('')
+
+const statusLabel = (status) => ({
+  pending: 'Pending',
+  preparing: 'In progress',
+  ready: 'Ready',
+  completed: 'Ready',
+  cancelled: 'Cancelled',
+}[status] || 'Pending')
+
+const mapOrder = (order) => {
+  const orderItems = order.items || []
+  const itemNames = orderItems.map((entry) => {
+    const menuItem = entry.menuItem || entry.menu_item || entry
+    const name = menuItem.name || 'Menu item'
+    const quantity = entry.quantity ?? entry.qty ?? 1
+    return `${name} ×${quantity}`
+  })
+  const drinkItem = orderItems.find((entry) => {
+    const menuItem = entry.menuItem || entry.menu_item || entry
+    return (menuItem.item_type || menuItem.itemType) === 'drink'
+  })
+  const table = order.session?.table
+  const tableName = table
+    ? `${table.code || table.name || 'Table'}${table.zone ? ` ${table.zone}` : table.location ? ` ${table.location}` : ''}`
+    : order.table || (order.order_type === 'takeaway' ? 'Takeaway' : 'Unassigned')
+  const elapsed = order.created_at
+    ? Math.max(0, Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000))
+    : 0
+
+  return {
+    id: order.order_number || order.id,
+    numericId: order.id,
+    table: tableName,
+    station: drinkItem ? 'Bar' : 'Kitchen',
+    items: itemNames.join(', ') || 'No items',
+    elapsed,
+    status: statusLabel(order.status),
+  }
+}
+
+onMounted(async () => {
+  try {
+    const response = await fetchOrders()
+    const payload = response.data
+    const orderList = Array.isArray(payload) ? payload : payload?.data || []
+    orders.value = orderList.map(mapOrder)
+  } catch (err) {
+    error.value = err.message || 'Unable to load kitchen orders.'
+  }
+})
 
 const visibleOrders = computed(() => {
   const query = search.value.trim().toLowerCase()
@@ -34,9 +80,14 @@ const statusClass = (status) => ({
   Ready: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
 }[status])
 
-function advanceOrder(order) {
-  if (order.status === 'Pending') order.status = 'In progress'
-  else if (order.status === 'In progress') order.status = 'Ready'
+async function advanceOrder(order) {
+  const status = order.status === 'Pending' ? 'preparing' : 'ready'
+  try {
+    await updateOrderStatus(order.numericId ?? order.id, status)
+    order.status = status === 'preparing' ? 'In progress' : 'Ready'
+  } catch (err) {
+    error.value = err.message || 'Unable to update order status.'
+  }
 }
 </script>
 
@@ -59,6 +110,10 @@ function advanceOrder(order) {
           />
         </label>
       </header>
+
+      <p v-if="error" class="mb-6 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+        {{ error }}
+      </p>
 
       <section class="mb-6 grid gap-4 sm:grid-cols-3" aria-label="Kitchen order summary">
         <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">

@@ -5,7 +5,12 @@ import { useMenuStore } from '../../../composables/useMenuStore.js'
 import ModalDialog from '../../../components/admin/ModalDialog.vue'
 import ConfirmDialog from '../../../components/admin/ConfirmDialog.vue'
 import CategoryForm from './CategoryForm.vue'
-import { fetchCategories, addCategories } from '../../../services/category.js'
+import {
+  fetchCategories,
+  createCategory,
+  updateCategory,
+  deleteCategory,
+} from '../../../services/category.js'
 
 const emit = defineEmits(['view-items'])
 const store = useMenuStore()
@@ -19,9 +24,34 @@ const countFor = (id) => store.state.items.filter((i) => i.categoryId === id).le
 onMounted(()=>{
   fetchCategories().then((data)=>{
     categories.value = data.data || []
+    store.state.categories = categories.value
     console.log("Fetch category: ", data)
   })
 })
+
+async function addCategory(data) {
+  const response = await createCategory(data)
+  const category = response.data
+  store.state.categories.push(category)
+  categories.value = store.state.categories
+  close()
+}
+
+async function editCategory(category, data) {
+  const response = await updateCategory(category.id, data)
+  const updated = response.data || { ...category, ...data }
+  const index = store.state.categories.findIndex((item) => item.id === category.id)
+  if (index !== -1) store.state.categories[index] = updated
+  categories.value = store.state.categories
+  close()
+}
+
+async function removeCategory(category) {
+  await deleteCategory(category.id)
+  store.state.categories = store.state.categories.filter((item) => item.id !== category.id)
+  categories.value = store.state.categories
+  close()
+}
 </script>
 
 <template>
@@ -74,7 +104,7 @@ onMounted(()=>{
       <CategoryForm
         :existing-names="store.state.categories.map((c) => c.name)"
         @cancel="close"
-        @submit="(d) => { store.addCategory(d); close() }"
+        @submit="addCategory"
       />
     </ModalDialog>
 
@@ -83,7 +113,7 @@ onMounted(()=>{
         :initial="modal.category"
         :existing-names="store.state.categories.filter((c) => c.id !== modal.category.id).map((c) => c.name)"
         @cancel="close"
-        @submit="(d) => { store.updateCategory(modal.category.id, d); close() }"
+        @submit="(data) => editCategory(modal.category, data)"
       />
     </ModalDialog>
 
@@ -92,7 +122,7 @@ onMounted(()=>{
       title="Delete category"
       :message="`Delete &quot;${modal.category.name}&quot;? ${countFor(modal.category.id)} item(s) inside it will also be removed. This cannot be undone.`"
       @cancel="close"
-      @confirm="() => { store.deleteCategory(modal.category.id); close() }"
+      @confirm="() => removeCategory(modal.category)"
     />
   </div>
 </template>
