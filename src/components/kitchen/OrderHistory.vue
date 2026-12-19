@@ -1,18 +1,12 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { CheckCircle2, ChevronDown, Clock3, Search, XCircle } from '@lucide/vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
+import { fetchOrders } from '../../services/order.js'
 
-const history = [
-  { id: 1093, table: 4, server: 'Maya', station: 'Hot Line / Grill', items: ['Roasted Chicken Supreme ×2', 'Caesar Salad ×1'], prepMinutes: 12, status: 'Completed', completedAt: new Date(Date.now() - 3 * 60_000).toISOString() },
-  { id: 1090, table: 9, server: 'Marcus', station: 'Sauté & Pasta', items: ['Truffle Tagliatelle ×2', 'Burrata Salad ×1'], prepMinutes: 14, status: 'Completed', completedAt: new Date(Date.now() - 18 * 60_000).toISOString() },
-  { id: 1089, table: 2, server: 'Elena', station: 'Dessert & Bar', items: ['Espresso ×2', 'Chocolate Tart ×1'], prepMinutes: 8, status: 'Completed', completedAt: new Date(Date.now() - 34 * 60_000).toISOString() },
-  { id: 1087, table: 18, server: 'Carlos', station: 'Hot Line / Grill', items: ['Wagyu Burger ×2', 'Fries ×2'], prepMinutes: 17, status: 'Completed', completedAt: new Date(Date.now() - 52 * 60_000).toISOString() },
-  { id: 1086, table: 7, server: 'Maya', station: 'Garde Manger', items: ['Seasonal Greens ×1'], prepMinutes: 11, status: 'Completed', completedAt: new Date(Date.now() - 82 * 60_000).toISOString() },
-  { id: 1083, table: 15, server: 'Elena', station: 'Sauté & Pasta', items: ['Mushroom Risotto ×2'], prepMinutes: 19, status: 'Cancelled', completedAt: new Date(Date.now() - 110 * 60_000).toISOString() },
-  { id: 1081, table: 3, server: 'Marcus', station: 'Hot Line / Grill', items: ['Pan-Seared Salmon ×1'], prepMinutes: 13, status: 'Completed', completedAt: new Date(Date.now() - 26 * 60 * 60_000).toISOString() },
-]
+const history = ref([])
+const error = ref('')
 
 const searchQuery = ref('')
 const statusFilter = ref('All statuses')
@@ -21,9 +15,69 @@ const selectedOrder = ref(null)
 const statusOptions = ['All statuses', 'Completed', 'Cancelled']
 const dateOptions = ['Today', 'All dates']
 
+const stationFor = (order) => {
+  const names = (order.items || []).map((entry) => {
+    const menuItem = entry.menuItem || entry.menu_item || entry
+    return String(menuItem.name || '').toLowerCase()
+  })
+  if (names.some((name) => /espresso|coffee|tea|dessert|chocolate|fondant|drink/.test(name))) return 'Dessert & Bar'
+  if (names.some((name) => /salad|greens|burrata|crudo|starter/.test(name))) return 'Garde Manger'
+  if (names.some((name) => /pasta|risotto|gnocchi|tagliatelle|ragu/.test(name))) return 'Sauté & Pasta'
+  return 'Hot Line / Grill'
+}
+
+const mapHistoryOrder = (order) => {
+  const createdAt = order.created_at ? new Date(order.created_at) : new Date()
+  const statusHistory = order.statusHistories || order.status_histories || []
+  const completionHistory = [...statusHistory].reverse().find((entry) =>
+    ['completed', 'cancelled'].includes(String(entry.status || '').toLower())
+  )
+  const completedAt = completionHistory?.created_at
+    || completionHistory?.updated_at
+    || order.updated_at
+    || createdAt.toISOString()
+  const completedDate = new Date(completedAt)
+  const elapsedMinutes = Number.isNaN(completedDate.getTime())
+    ? 0
+    : Math.max(0, Math.floor((completedDate.getTime() - createdAt.getTime()) / 60000))
+  const table = order.session?.table
+  const tableName = table?.code || table?.name || table?.number || order.table || 'Unassigned'
+  const items = (order.items || []).map((entry) => {
+    const menuItem = entry.menuItem || entry.menu_item || entry
+    const quantity = entry.quantity ?? entry.qty ?? 1
+    return `${menuItem.name || 'Menu item'} ×${quantity}`
+  })
+  const status = String(order.status).toLowerCase() === 'cancelled' ? 'Cancelled' : 'Completed'
+
+  return {
+    id: order.order_number || order.id,
+    numericId: order.id,
+    table: tableName,
+    server: order.user?.name || 'Unassigned',
+    station: stationFor(order),
+    items,
+    prepMinutes: elapsedMinutes,
+    status,
+    completedAt,
+  }
+}
+
+onMounted(async () => {
+  try {
+    const response = await fetchOrders()
+    const payload = response.data
+    const orderList = Array.isArray(payload) ? payload : payload?.data || []
+    history.value = orderList
+      .filter((order) => ['completed', 'cancelled'].includes(String(order.status).toLowerCase()))
+      .map(mapHistoryOrder)
+  } catch (err) {
+    error.value = err.message || 'Unable to load order history.'
+  }
+})
+
 const filteredHistory = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  return history.filter((order) => {
+  return history.value.filter((order) => {
     const matchesStatus = statusFilter.value === 'All statuses' || order.status === statusFilter.value
     const matchesDate = dateFilter.value === 'All dates'
       || new Date(order.completedAt).toDateString() === new Date().toDateString()
@@ -34,9 +88,9 @@ const filteredHistory = computed(() => {
   })
 })
 
-const completedCount = computed(() => history.filter((order) => order.status === 'Completed').length)
+const completedCount = computed(() => history.value.filter((order) => order.status === 'Completed').length)
 const averagePrepTime = computed(() => {
-  const completed = history.filter((order) => order.status === 'Completed')
+  const completed = history.value.filter((order) => order.status === 'Completed')
   if (!completed.length) return '—'
   return `${(completed.reduce((sum, order) => sum + order.prepMinutes, 0) / completed.length).toFixed(1)} min`
 })
@@ -64,10 +118,14 @@ function formatTime(value) {
       </RouterLink>
     </section>
 
+    <p v-if="error" class="mb-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+      {{ error }}
+    </p>
+
     <section class="mb-5 grid gap-3 sm:grid-cols-3" aria-label="Order history summary">
       <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs font-medium text-slate-500">Completed tickets</p><p class="mt-2 text-2xl font-bold text-emerald-700">{{ completedCount }}</p></article>
       <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs font-medium text-slate-500">Average prep time</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ averagePrepTime }}</p></article>
-      <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs font-medium text-slate-500">Cancelled tickets</p><p class="mt-2 text-2xl font-bold text-rose-600">{{ history.filter((order) => order.status === 'Cancelled').length }}</p></article>
+      <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs font-medium text-slate-500">Cancelled tickets</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ history.filter((order) => order.status === 'Cancelled').length }}</p></article>
     </section>
 
     <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">

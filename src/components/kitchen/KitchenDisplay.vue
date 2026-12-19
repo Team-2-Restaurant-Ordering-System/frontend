@@ -1,6 +1,7 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
+import { fetchOrders, updateOrderStatus } from '../../services/order.js'
 import {
   AlertCircle,
   Check,
@@ -18,61 +19,76 @@ const activeStation = ref('All Stations')
 const soundEnabled = ref(true)
 const lastBumped = ref(null)
 const completedToday = ref(124)
+const orders = ref([])
+const error = ref('')
 
-const orders = ref([
-  {
-    id: 1088, table: 12, guests: 4, server: 'Marcus', elapsed: '22:18',
-    station: 'Hot Line / Grill', status: 'delayed',
-    allergy: 'Wild Mushroom Risotto: Gluten-Free & Zero Onion',
-    items: [
-      { quantity: 2, name: 'Ribeye Steak 12oz', detail: '1x Med-Rare, 1x Med • Truffle Butter', station: 'Grill' },
-      { quantity: 1, name: 'Pan-Seared Salmon', detail: 'Asparagus, Lemon Beurre Blanc', station: 'Sauté' },
-      { quantity: 1, name: 'Wild Mushroom Risotto', detail: 'GF stock only, zero shallot/onion', station: 'Sauté', allergy: true },
-    ],
-  },
-  {
-    id: 1091, table: 6, guests: 2, server: 'Elena', elapsed: '14:02',
-    station: 'Sauté & Pasta', status: 'on-track',
-    items: [
-      { quantity: 1, name: 'Roasted Chicken Supreme', detail: 'Thyme jus, potato mousseline', station: 'Roast', done: true },
-      { quantity: 1, name: 'Gnocchi Sorrentina', detail: 'San Marzano DOP, mozzarella, basil', station: 'Pasta' },
-      { quantity: 2, name: 'Caesar Salad', detail: 'Dressing on side', station: 'Cold', done: true },
-    ],
-  },
-  {
-    id: 1095, table: 3, guests: 3, server: 'Carlos', elapsed: '03:15',
-    station: 'Hot Line / Grill', status: 'new',
-    items: [
-      { quantity: 3, name: 'Wagyu Burger w/ Fries', detail: 'Brioche, aged gruyere, Medium', station: 'Grill' },
-      { quantity: 1, name: 'Artisanal Cheese Board', detail: 'Honeycomb, almonds, sourdough', station: 'Cold' },
-    ],
-  },
-  {
-    id: 1085, table: 14, guests: 2, server: 'Marcus', elapsed: '01:12',
-    station: 'Hot Line / Grill', status: 'ready',
-    items: [
-      { quantity: 2, name: 'Grilled Branzino Fillet', detail: 'Fennel purée, tapenade', station: 'Grill', done: true },
-      { quantity: 1, name: 'Charred Broccolini', detail: 'Garlic chili crunch, lemon', station: 'Sauté', done: true },
-    ],
-  },
-  {
-    id: 1092, table: 21, guests: 4, server: 'Maya', elapsed: '11:45',
-    station: 'Sauté & Pasta', status: 'on-track',
-    items: [
-      { quantity: 2, name: 'Hamachi Crudo', detail: 'Citrus ponzu, melon', station: 'Cold', done: true },
-      { quantity: 2, name: 'Duck Breast Confit', detail: 'Parsnip velouté, spiced cherry', station: 'Grill' },
-      { quantity: 2, name: 'Tagliatelle Al Ragù', detail: 'Slow-braised veal, reggiano', station: 'Pasta' },
-    ],
-  },
-  {
-    id: 1094, table: 8, guests: 2, server: 'Elena', elapsed: '06:40',
-    station: 'Dessert & Bar', status: 'on-track',
-    items: [
-      { quantity: 1, name: 'Dark Chocolate Fondant', detail: 'Vanilla gelato, salted caramel', station: 'Pastry' },
-      { quantity: 2, name: 'Espresso Double Ristretto', detail: 'Oat milk side jug', station: 'Bar', done: true },
-    ],
-  },
-])
+const stationFor = (order) => {
+  const names = (order.items || []).map((entry) => {
+    const menuItem = entry.menuItem || entry.menu_item || entry
+    return String(menuItem.name || '').toLowerCase()
+  })
+  if (names.some((name) => /espresso|coffee|tea|juice|drink|cocktail|dessert|chocolate|fondant/.test(name))) {
+    return 'Dessert & Bar'
+  }
+  if (names.some((name) => /salad|crudo|burrata|carpaccio|starter/.test(name))) return 'Garde Manger'
+  if (names.some((name) => /pasta|gnocchi|tagliatelle|risotto|ragu/.test(name))) return 'Sauté & Pasta'
+  return 'Hot Line / Grill'
+}
+
+const mapOrder = (order) => {
+  const elapsedMinutes = order.created_at
+    ? Math.max(0, Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000))
+    : 0
+  const table = order.session?.table
+  const tableName = table?.code || table?.name || table?.number || order.table || 'Unassigned'
+  const guests = order.session?.guest_count ?? order.guests ?? 0
+  const apiStatus = String(order.status || 'pending').toLowerCase()
+  let status = apiStatus === 'pending'
+    ? 'new'
+    : apiStatus === 'preparing'
+      ? 'preparing'
+      : apiStatus === 'ready'
+        ? 'ready'
+        : 'on-track'
+  if (elapsedMinutes >= 15 && ['new', 'preparing', 'on-track'].includes(status)) status = 'delayed'
+
+  return {
+    numericId: order.id,
+    id: order.order_number || order.id,
+    table: tableName,
+    guests,
+    server: order.user?.name || 'Unassigned',
+    elapsed: `${String(Math.floor(elapsedMinutes / 60)).padStart(2, '0')}:${String(elapsedMinutes % 60).padStart(2, '0')}`,
+    station: stationFor(order),
+    status,
+    allergy: order.note ? `Order note: ${order.note}` : '',
+    items: (order.items || []).map((entry) => {
+      const menuItem = entry.menuItem || entry.menu_item || entry
+      return {
+        quantity: entry.quantity ?? entry.qty ?? 1,
+        name: menuItem.name || 'Menu item',
+        detail: menuItem.description || '',
+        station: stationFor({ items: [entry] }).replace(' / Grill', ''),
+        done: apiStatus === 'ready',
+      }
+    }),
+  }
+}
+
+onMounted(async () => {
+  try {
+    const response = await fetchOrders()
+    const payload = response.data
+    const orderList = Array.isArray(payload) ? payload : payload?.data || []
+    orders.value = orderList
+      .filter((order) => !['completed', 'cancelled'].includes(String(order.status).toLowerCase()))
+      .map(mapOrder)
+    completedToday.value = (Array.isArray(payload) ? payload : payload?.data || [])
+      .filter((order) => String(order.status).toLowerCase() === 'completed').length
+  } catch (err) {
+    error.value = err.message || 'Unable to load kitchen orders.'
+  }
+})
 
 const visibleOrders = computed(() =>
   activeStation.value === 'All Stations'
@@ -106,30 +122,50 @@ function statusTextClass(status) {
   }[status] || 'text-emerald-700'
 }
 
-function startPreparing(order) {
-  order.status = 'preparing'
+async function startPreparing(order) {
+  try {
+    await updateOrderStatus(order.numericId ?? order.id, 'preparing')
+    order.status = 'preparing'
+  } catch (err) {
+    error.value = err.message || 'Unable to start preparing the order.'
+  }
 }
 
 function toggleItem(item) {
   item.done = !item.done
 }
 
-function markReady(order) {
-  order.status = 'ready'
-  order.items.forEach((item) => { item.done = true })
+async function markReady(order) {
+  try {
+    await updateOrderStatus(order.numericId ?? order.id, 'ready')
+    order.status = 'ready'
+    order.items.forEach((item) => { item.done = true })
+  } catch (err) {
+    error.value = err.message || 'Unable to mark the order ready.'
+  }
 }
 
-function bumpOrder(order) {
-  lastBumped.value = { ...order, items: order.items.map((item) => ({ ...item })) }
-  orders.value = orders.value.filter((ticket) => ticket.id !== order.id)
-  completedToday.value += 1
+async function bumpOrder(order) {
+  try {
+    await updateOrderStatus(order.numericId ?? order.id, 'completed')
+    lastBumped.value = { ...order, items: order.items.map((item) => ({ ...item })) }
+    orders.value = orders.value.filter((ticket) => ticket.id !== order.id)
+    completedToday.value += 1
+  } catch (err) {
+    error.value = err.message || 'Unable to complete the order.'
+  }
 }
 
-function recallLastBumped() {
+async function recallLastBumped() {
   if (!lastBumped.value || orders.value.some((order) => order.id === lastBumped.value.id)) return
-  orders.value.unshift({ ...lastBumped.value, status: 'ready' })
-  completedToday.value = Math.max(0, completedToday.value - 1)
-  lastBumped.value = null
+  try {
+    await updateOrderStatus(lastBumped.value.numericId ?? lastBumped.value.id, 'ready')
+    orders.value.unshift({ ...lastBumped.value, status: 'ready' })
+    completedToday.value = Math.max(0, completedToday.value - 1)
+    lastBumped.value = null
+  } catch (err) {
+    error.value = err.message || 'Unable to recall the order.'
+  }
 }
 
 async function toggleFullscreen() {
@@ -144,6 +180,10 @@ async function toggleFullscreen() {
 
 <template>
   <KitchenRoleLayout active-page="display" page-title="Kitchen Display (KDS)">
+    <p v-if="error" class="mb-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+      {{ error }}
+    </p>
+
     <!-- Station Toolbar -->
     <div class="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-sm sm:flex-row sm:items-center sm:justify-between">
       <div class="flex gap-1.5 overflow-x-auto" role="tablist" aria-label="Filter by kitchen station">

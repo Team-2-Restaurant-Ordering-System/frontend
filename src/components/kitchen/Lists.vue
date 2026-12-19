@@ -3,6 +3,11 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { AlertCircle, Check, Plus, Search, Undo2 } from '@lucide/vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
+import {
+  fetchMenuItems,
+  createMenuItem,
+  updateMenuItem,
+} from '../../services/menuItem.js'
 
 const storageKey = 'culinaryos.kitchen.86-list'
 const initialItems = [
@@ -13,7 +18,7 @@ const initialItems = [
   { id: 5, name: 'Charred Broccolini', category: 'Sides', reason: 'Restocked', status: 'Available', updatedAt: '2026-12-05T11:45:00' },
 ]
 
-const items = ref([...initialItems])
+const items = ref([])
 const searchQuery = ref('')
 const activeFilter = ref('All')
 const itemName = ref('')
@@ -22,6 +27,7 @@ const itemReason = ref('')
 const formError = ref('')
 const storageError = ref('')
 const savedNotice = ref('')
+const apiError = ref('')
 
 const filters = ['All', '86 List', 'Available']
 const unavailableCount = computed(() => items.value.filter((item) => item.status === '86').length)
@@ -35,39 +41,16 @@ const filteredItems = computed(() => {
   })
 })
 
-function loadItems() {
-  try {
-    const raw = window.localStorage.getItem(storageKey)
-    if (!raw) return [...initialItems]
-    const stored = JSON.parse(raw)
-    if (!Array.isArray(stored)) throw new TypeError('Saved 86 list must be an array.')
-    return stored.filter((item) => item
-      && Number.isInteger(item.id)
-      && typeof item.name === 'string'
-      && typeof item.category === 'string'
-      && typeof item.reason === 'string'
-      && ['86', 'Available'].includes(item.status)
-      && typeof item.updatedAt === 'string')
-  } catch (error) {
-    console.error('Unable to load kitchen 86 list:', error)
-    storageError.value = 'The saved 86 List could not be loaded. Default list is shown.'
-    return [...initialItems]
-  }
-}
+const mapMenuItem = (item) => ({
+  id: item.id,
+  name: item.name,
+  category: item.category?.name || itemCategory.value,
+  reason: item.description || 'Temporarily unavailable',
+  status: item.status === 'unavailable' ? '86' : 'Available',
+  updatedAt: item.updated_at || new Date().toISOString(),
+})
 
-function persistItems() {
-  try {
-    window.localStorage.setItem(storageKey, JSON.stringify(items.value))
-    storageError.value = ''
-    savedNotice.value = '86 List updated.'
-    window.setTimeout(() => { savedNotice.value = '' }, 2200)
-  } catch (error) {
-    console.error('Unable to save kitchen 86 list:', error)
-    storageError.value = 'Changes could not be saved in this browser.'
-  }
-}
-
-function addItem() {
+async function addItem() {
   formError.value = ''
   const name = itemName.value.trim()
   if (!name) {
@@ -78,24 +61,36 @@ function addItem() {
     formError.value = 'This item is already on the 86 List.'
     return
   }
-  items.value.unshift({
-    id: Date.now(),
-    name,
-    category: itemCategory.value,
-    reason: itemReason.value.trim() || 'Temporarily unavailable',
-    status: '86',
-    updatedAt: new Date().toISOString(),
-  })
-  itemName.value = ''
-  itemReason.value = ''
-  activeFilter.value = 'All'
-  persistItems()
+  try {
+    const response = await createMenuItem({
+      name,
+      description: itemReason.value.trim() || 'Temporarily unavailable',
+      price: 0,
+      status: 'unavailable',
+      item_type: 'food',
+    })
+    items.value.unshift(mapMenuItem(response.data))
+    itemName.value = ''
+    itemReason.value = ''
+    activeFilter.value = 'All'
+    apiError.value = ''
+  } catch (error) {
+    apiError.value = error.message || 'Unable to add this menu item.'
+  }
 }
 
-function toggleAvailability(item) {
-  item.status = item.status === '86' ? 'Available' : '86'
-  item.updatedAt = new Date().toISOString()
-  persistItems()
+async function toggleAvailability(item) {
+  const unavailable = item.status !== '86'
+  try {
+    await updateMenuItem(item.id, {
+      status: unavailable ? 'unavailable' : 'available',
+    })
+    item.status = unavailable ? '86' : 'Available'
+    item.updatedAt = new Date().toISOString()
+    apiError.value = ''
+  } catch (error) {
+    apiError.value = error.message || 'Unable to update menu item availability.'
+  }
 }
 
 function formatUpdatedAt(value) {
@@ -105,7 +100,16 @@ function formatUpdatedAt(value) {
     : date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
-onMounted(() => { items.value = loadItems() })
+onMounted(async () => {
+  try {
+    const response = await fetchMenuItems()
+    const payload = response.data
+    const menuItems = Array.isArray(payload) ? payload : payload?.data || []
+    items.value = menuItems.map(mapMenuItem)
+  } catch (error) {
+    apiError.value = error.message || 'Unable to load menu items.'
+  }
+})
 </script>
 
 <template>
@@ -121,6 +125,7 @@ onMounted(() => { items.value = loadItems() })
       </RouterLink>
     </section>
 
+    <div v-if="apiError" class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">{{ apiError }}</div>
     <div v-if="storageError" class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">{{ storageError }}</div>
     <div v-if="savedNotice" class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800" role="status">{{ savedNotice }}</div>
 

@@ -1,7 +1,8 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
+import { fetchOrders } from '../../services/order.js'
 import {
   Check,
   CheckCircle2,
@@ -13,21 +14,101 @@ import {
   UtensilsCrossed,
 } from '@lucide/vue'
 
-const stations = [
-  { name: 'Hot Line / Grill', active: 3, ready: 1, total: 4, badgeClass: 'bg-emerald-50 text-emerald-700', barClass: 'bg-emerald-600' },
-  { name: 'Sauté & Pasta', active: 2, ready: 0, total: 2, badgeClass: 'bg-sky-50 text-sky-700', barClass: 'bg-sky-500' },
-  { name: 'Garde Manger', active: 1, ready: 0, total: 1, badgeClass: 'bg-violet-50 text-violet-700', barClass: 'bg-violet-500' },
-  { name: 'Dessert & Bar', active: 1, ready: 0, total: 1, badgeClass: 'bg-amber-50 text-amber-700', barClass: 'bg-amber-500' },
+const stationDefinitions = [
+  { name: 'Hot Line / Grill', badgeClass: 'bg-emerald-50 text-emerald-700', barClass: 'bg-emerald-600' },
+  { name: 'Sauté & Pasta', badgeClass: 'bg-sky-50 text-sky-700', barClass: 'bg-sky-500' },
+  { name: 'Garde Manger', badgeClass: 'bg-violet-50 text-violet-700', barClass: 'bg-violet-500' },
+  { name: 'Dessert & Bar', badgeClass: 'bg-amber-50 text-amber-700', barClass: 'bg-amber-500' },
 ]
 
-const activeTickets = [
-  { id: 1088, table: 12, station: 'Hot Line / Grill', items: 3, elapsed: '22:18', status: 'Delayed' },
-  { id: 1091, table: 6, station: 'Sauté & Pasta', items: 3, elapsed: '14:02', status: 'On track' },
-  { id: 1092, table: 21, station: 'Sauté & Pasta', items: 3, elapsed: '11:45', status: 'On track' },
-  { id: 1094, table: 8, station: 'Dessert & Bar', items: 2, elapsed: '06:40', status: 'On track' },
-]
+const orders = ref([])
+const error = ref('')
 
-const totalStationTickets = computed(() => stations.reduce((total, station) => total + station.total, 0))
+const elapsedMinutes = (order) => {
+  if (!order.created_at) return 0
+  return Math.max(0, Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000))
+}
+
+const stationFor = (order) => {
+  const items = order.items || []
+  const types = items.map((entry) => {
+    const menuItem = entry.menuItem || entry.menu_item || entry
+    return String(menuItem.item_type || menuItem.itemType || '').toLowerCase()
+  })
+  const names = items.map((entry) => {
+    const menuItem = entry.menuItem || entry.menu_item || entry
+    return String(menuItem.name || '').toLowerCase()
+  })
+  if (types.includes('drink') || names.some((name) => /drink|coffee|tea|juice|cocktail|wine|beer/.test(name))) {
+    return 'Dessert & Bar'
+  }
+  if (names.some((name) => /salad|burrata|cold|starter/.test(name))) return 'Garde Manger'
+  if (names.some((name) => /pasta|truffle|tagliatelle|sauté/.test(name))) return 'Sauté & Pasta'
+  return 'Hot Line / Grill'
+}
+
+const mapTicket = (order) => {
+  const table = order.session?.table
+  const tableName = table?.code || table?.name || table?.number || order.table || 'Unassigned'
+  const itemCount = (order.items || []).reduce((count, entry) => count + (entry.quantity ?? entry.qty ?? 1), 0)
+  const elapsed = elapsedMinutes(order)
+  return {
+    id: order.order_number || order.id,
+    numericId: order.id,
+    table: tableName,
+    station: stationFor(order),
+    items: itemCount,
+    elapsed: `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`,
+    elapsedMinutes: elapsed,
+    status: elapsed >= 15 ? 'Delayed' : 'On track',
+  }
+}
+
+onMounted(async () => {
+  try {
+    const response = await fetchOrders()
+    const payload = response.data
+    const orderList = Array.isArray(payload) ? payload : payload?.data || []
+    orders.value = orderList
+  } catch (err) {
+    error.value = err.message || 'Unable to load kitchen orders.'
+  }
+})
+
+const activeOrders = computed(() =>
+  orders.value.filter((order) => ['pending', 'preparing'].includes(order.status))
+)
+
+const readyOrders = computed(() =>
+  orders.value.filter((order) => order.status === 'ready')
+)
+
+const completedOrders = computed(() =>
+  orders.value.filter((order) => order.status === 'completed')
+)
+
+const activeTickets = computed(() => activeOrders.value.map(mapTicket))
+
+const delayedTickets = computed(() => activeTickets.value.filter((ticket) => ticket.status === 'Delayed'))
+
+const averagePrep = computed(() => {
+  if (!activeTickets.value.length) return 0
+  const total = activeTickets.value.reduce((sum, ticket) => sum + ticket.elapsedMinutes, 0)
+  return (total / activeTickets.value.length).toFixed(1)
+})
+
+const stations = computed(() => stationDefinitions.map((station) => {
+  const stationTickets = activeTickets.value.filter((ticket) => ticket.station === station.name)
+  const readyCount = readyOrders.value.filter((order) => stationFor(order) === station.name).length
+  return {
+    ...station,
+    active: stationTickets.filter((ticket) => ticket.status !== 'Ready').length,
+    ready: readyCount,
+    total: stationTickets.length + readyCount,
+  }
+}))
+
+const totalStationTickets = computed(() => stations.value.reduce((total, station) => total + station.total, 0))
 </script>
 
 <template>
@@ -43,13 +124,17 @@ const totalStationTickets = computed(() => stations.reduce((total, station) => t
       </RouterLink>
     </section>
 
+    <p v-if="error" class="mb-6 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+      {{ error }}
+    </p>
+
     <section class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Kitchen service summary">
       <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <div class="flex items-center justify-between">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Tickets</p>
           <span class="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><CookingPot :size="16" /></span>
         </div>
-        <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">8</p>
+        <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">{{ activeOrders.length }}</p>
         <p class="mt-1 text-xs text-slate-500">Across {{ stations.length }} kitchen stations</p>
       </article>
 
@@ -58,8 +143,10 @@ const totalStationTickets = computed(() => stations.reduce((total, station) => t
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Average Prep</p>
           <span class="grid size-8 place-items-center rounded-lg bg-amber-50 text-amber-700"><Clock3 :size="16" /></span>
         </div>
-        <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">14.2 <span class="text-base font-semibold text-slate-500">min</span></p>
-        <p class="mt-1 inline-flex items-center gap-1 text-xs font-medium text-emerald-700"><Check :size="13" /> Within 15-minute target</p>
+        <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">{{ averagePrep }} <span class="text-base font-semibold text-slate-500">min</span></p>
+        <p class="mt-1 inline-flex items-center gap-1 text-xs font-medium" :class="Number(averagePrep) <= 15 ? 'text-emerald-700' : 'text-rose-600'">
+          <Check :size="13" /> {{ Number(averagePrep) <= 15 ? 'Within 15-minute target' : 'Above 15-minute target' }}
+        </p>
       </article>
 
       <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
@@ -67,8 +154,9 @@ const totalStationTickets = computed(() => stations.reduce((total, station) => t
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Delayed Tickets</p>
           <span class="grid size-8 place-items-center rounded-lg bg-rose-50 text-rose-600"><CircleAlert :size="16" /></span>
         </div>
-        <p class="mt-2.5 text-3xl font-bold tracking-tight text-rose-600">1</p>
-        <p class="mt-1 text-xs font-medium text-rose-600">Ticket #1088 needs attention</p>
+        <p class="mt-2.5 text-3xl font-bold tracking-tight text-rose-600">{{ delayedTickets.length }}</p>
+        <p v-if="delayedTickets.length" class="mt-1 text-xs font-medium text-rose-600">Ticket #{{ delayedTickets[0].id }} needs attention</p>
+        <p v-else class="mt-1 text-xs font-medium text-emerald-700">No delayed tickets</p>
       </article>
 
       <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
@@ -76,8 +164,8 @@ const totalStationTickets = computed(() => stations.reduce((total, station) => t
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Completed Today</p>
           <span class="grid size-8 place-items-center rounded-lg bg-sky-50 text-sky-700"><CheckCircle2 :size="16" /></span>
         </div>
-        <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">124</p>
-        <p class="mt-1 text-xs text-slate-500">99.2% completed on time</p>
+        <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">{{ completedOrders.length }}</p>
+        <p class="mt-1 text-xs text-slate-500">Completed orders loaded</p>
       </article>
     </section>
 
@@ -164,17 +252,19 @@ const totalStationTickets = computed(() => stations.reduce((total, station) => t
             <h2 class="text-base font-bold text-slate-900">Needs Attention</h2>
             <p class="mt-0.5 text-xs text-slate-500">Items requiring kitchen follow-up</p>
           </div>
-          <span class="grid size-6 place-items-center rounded-full bg-rose-50 text-xs font-bold text-rose-600">1</span>
+          <span class="grid size-6 place-items-center rounded-full bg-rose-50 text-xs font-bold text-rose-600">{{ delayedTickets.length }}</span>
         </div>
 
-        <article class="flex gap-3 rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
+        <article v-if="delayedTickets.length" class="flex gap-3 rounded-xl border border-rose-200 bg-rose-50/70 p-3.5">
           <span class="grid size-8 shrink-0 place-items-center rounded-lg bg-rose-100 text-rose-600"><CircleAlert :size="16" /></span>
           <div>
-            <p class="text-xs font-bold text-rose-900">Ticket #1088 is delayed</p>
-            <p class="mt-0.5 text-xs text-slate-600">Table 12 • Hot Line / Grill • 22 minutes</p>
-            <p class="mt-1 text-[11px] font-medium text-rose-700">Allergy note: gluten-free, no onion</p>
+            <p class="text-xs font-bold text-rose-900">Ticket #{{ delayedTickets[0].id }} is delayed</p>
+            <p class="mt-0.5 text-xs text-slate-600">Table {{ delayedTickets[0].table }} • {{ delayedTickets[0].station }} • {{ delayedTickets[0].elapsedMinutes }} minutes</p>
           </div>
         </article>
+        <p v-else class="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
+          No tickets currently need attention.
+        </p>
 
         <div class="mt-4 flex items-center gap-3 border-t border-slate-100 pt-4 text-emerald-700">
           <span class="size-2 rounded-full bg-emerald-500"></span>
