@@ -1,6 +1,8 @@
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { fetchCategories } from '../../services/category.js'
+import { fetchMenuItems } from '../../services/menuItem.js'
 import {
   Search,
   Plus,
@@ -21,113 +23,64 @@ const selectedCategory = ref('All')
 const searchQuery = ref('')
 const toastMessage = ref('')
 
-const categories = [
-  'All',
-  'Chef Specials',
-  'Main Course',
-  'Artisan Pasta',
-  'Appetizers',
-  'Beverages'
-]
+const categoryList = ref([])
+const menuItems = ref([])
+const loadingMenu = ref(true)
+const menuError = ref('')
 
-const menuItems = ref([
-  {
-    id: 1,
-    name: 'Pan-Seared Chilean Sea Bass',
-    category: 'Chef Specials',
-    description: 'Crisp skin sea bass served with saffron cauliflower puree, blistered tomatoes & herb oil.',
-    price: 34.50,
-    calories: '480 kcal',
-    prepTime: '20 min',
-    tag: 'Chef Choice',
-    tagColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    popular: true,
-    image: '🐟'
-  },
-  {
-    id: 2,
-    name: 'Prime Ribeye Steak (10oz)',
-    category: 'Main Course',
-    description: 'Dry-aged USDA Prime Angus, garlic thyme butter, charred broccolini & red wine jus.',
-    price: 38.00,
-    calories: '720 kcal',
-    prepTime: '22 min',
-    tag: 'Best Seller',
-    tagColor: 'bg-rose-50 text-rose-700 border-rose-200',
-    popular: true,
-    image: '🥩'
-  },
-  {
-    id: 3,
-    name: 'Handmade Truffle Tagliatelle',
-    category: 'Artisan Pasta',
-    description: 'Egg pasta tossed in wild porcini mushroom broth, parmigiano reggiano & shaved black truffle.',
-    price: 26.00,
-    calories: '540 kcal',
-    prepTime: '15 min',
-    tag: 'Vegetarian',
-    tagColor: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-    popular: false,
-    image: '🍝'
-  },
-  {
-    id: 4,
-    name: 'Heirloom Burrata & Peach Salad',
-    category: 'Appetizers',
-    description: 'Creamy artisanal burrata, grilled peaches, wild arugula, pine nuts & aged balsamic glaze.',
-    price: 18.50,
-    calories: '390 kcal',
-    prepTime: '10 min',
-    tag: 'Fresh',
-    tagColor: 'bg-amber-50 text-amber-700 border-amber-200',
-    popular: false,
-    image: '🥗'
-  },
-  {
-    id: 5,
-    name: 'Wood-Fired Margherita Pizza',
-    category: 'Main Course',
-    description: 'San Marzano tomato coulis, fresh buffalo mozzarella, fragrant sweet basil & cold-pressed EVOO.',
-    price: 21.00,
-    calories: '610 kcal',
-    prepTime: '12 min',
-    tag: 'Classic',
-    tagColor: 'bg-slate-100 text-slate-700 border-slate-200',
-    popular: true,
-    image: '🍕'
-  },
-  {
-    id: 6,
-    name: 'Smoked Rosemary Old Fashioned',
-    category: 'Beverages',
-    description: 'Bourbon infused with charred rosemary, bitters, orange peel & crystal clear ice ball.',
-    price: 14.00,
-    calories: '160 kcal',
-    prepTime: '5 min',
-    tag: 'Craft Cocktail',
-    tagColor: 'bg-purple-50 text-purple-700 border-purple-200',
-    popular: false,
-    image: '🍸'
-  }
-])
+const categories = computed(() => ['All', ...categoryList.value.map((category) => category.name)])
 
 // Cart State
-const cart = ref([
-  {
-    id: 3,
-    name: 'Handmade Truffle Tagliatelle',
-    price: 26.00,
-    quantity: 2,
-    image: '🍝'
-  },
-  {
-    id: 4,
-    name: 'Heirloom Burrata & Peach Salad',
-    price: 18.50,
-    quantity: 1,
-    image: '🥗'
+const cart = ref([])
+
+const emojiForItem = (item) => {
+  if (item.item_type === 'drink') return '🥤'
+  const name = String(item.name || '').toLowerCase()
+  if (/steak|beef|ribeye/.test(name)) return '🥩'
+  if (/fish|salmon|sea bass/.test(name)) return '🐟'
+  if (/pasta|tagliatelle|gnocchi/.test(name)) return '🍝'
+  if (/salad|burrata/.test(name)) return '🥗'
+  if (/pizza/.test(name)) return '🍕'
+  if (/cake|fondant|dessert|tart/.test(name)) return '🍰'
+  return '🍽️'
+}
+
+onMounted(async () => {
+  loadingMenu.value = true
+  menuError.value = ''
+  try {
+    const [categoryResponse, itemResponse] = await Promise.all([
+      fetchCategories(),
+      fetchMenuItems({ status: 'available' }),
+    ])
+    categoryList.value = categoryResponse.data || []
+    const payload = itemResponse.data
+    const itemList = Array.isArray(payload) ? payload : payload?.data || []
+    menuItems.value = itemList.map((item) => {
+      const category = item.category?.name
+        || categoryList.value.find((entry) => entry.id === item.category_id)?.name
+        || 'Uncategorized'
+      return {
+        id: item.id,
+        name: item.name,
+        category,
+        description: item.description || '',
+        price: Number(item.price),
+        calories: '—',
+        prepTime: 'Freshly prepared',
+        tag: item.item_type === 'drink' ? 'Drink' : 'Available',
+        tagColor: item.item_type === 'drink'
+          ? 'bg-purple-50 text-purple-700 border-purple-200'
+          : 'bg-emerald-50 text-emerald-700 border-emerald-200',
+        image: item.image || emojiForItem(item),
+      }
+    })
+  } catch (error) {
+    menuError.value = error.message || 'Unable to load the customer menu.'
+  } finally {
+    loadingMenu.value = false
   }
-])
+})
 
 const filteredDishes = computed(() => {
   return menuItems.value.filter(dish => {
@@ -242,7 +195,13 @@ function proceedToCheckout() {
         </div>
 
         <!-- Menu Dish Cards Grid -->
-        <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        <p v-if="loadingMenu" class="rounded-xl border border-slate-200 bg-white p-8 text-center text-sm text-slate-500">
+          Loading menu...
+        </p>
+        <p v-else-if="menuError" class="rounded-xl border border-rose-200 bg-rose-50 p-8 text-center text-sm font-medium text-rose-700">
+          {{ menuError }}
+        </p>
+        <div v-else class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div
             v-for="dish in filteredDishes"
             :key="dish.id"
@@ -250,8 +209,9 @@ function proceedToCheckout() {
           >
             <div>
               <div class="flex items-start justify-between gap-3">
-                <div class="grid size-12 shrink-0 place-items-center rounded-xl bg-slate-50 text-2xl border border-slate-100">
-                  {{ dish.image }}
+                <div class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-xl border border-slate-100 bg-slate-50">
+                  <img v-if="/^https?:\/\//.test(dish.image)" :src="dish.image" alt="" class="size-full object-cover" />
+                  <span v-else class="text-2xl">{{ dish.image }}</span>
                 </div>
                 <span
                   class="rounded-full border px-2.5 py-0.5 text-[10px] font-semibold"
@@ -346,7 +306,8 @@ function proceedToCheckout() {
               class="flex items-center justify-between py-3.5"
             >
               <div class="flex items-center gap-2.5 min-w-0 pr-2">
-                <span class="text-xl shrink-0">{{ item.image }}</span>
+                <img v-if="/^https?:\/\//.test(item.image)" :src="item.image" alt="" class="size-9 shrink-0 rounded-lg object-cover" />
+                <span v-else class="text-xl shrink-0">{{ item.image }}</span>
                 <div class="min-w-0">
                   <p class="truncate text-xs font-semibold text-slate-800">{{ item.name }}</p>
                   <p class="text-[11px] text-slate-400">${{ item.price.toFixed(2) }} each</p>

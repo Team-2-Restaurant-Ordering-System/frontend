@@ -8,26 +8,19 @@ import {
   createMenuItem,
   updateMenuItem,
 } from '../../services/menuItem.js'
-
-const storageKey = 'culinaryos.kitchen.86-list'
-const initialItems = [
-  { id: 1, name: 'Wild Mushroom Risotto', category: 'Entrées', reason: 'Out of ingredients', status: '86', updatedAt: '2026-12-05T13:40:00' },
-  { id: 2, name: 'Pan-Seared Salmon', category: 'Entrées', reason: 'Supplier delivery delay', status: '86', updatedAt: '2026-12-05T13:25:00' },
-  { id: 3, name: 'Dark Chocolate Fondant', category: 'Desserts', reason: 'Temporarily unavailable', status: '86', updatedAt: '2026-12-05T12:55:00' },
-  { id: 4, name: 'Seasonal Berry Tart', category: 'Desserts', reason: 'Sold out', status: '86', updatedAt: '2026-12-05T12:10:00' },
-  { id: 5, name: 'Charred Broccolini', category: 'Sides', reason: 'Restocked', status: 'Available', updatedAt: '2026-12-05T11:45:00' },
-]
+import { fetchCategories } from '../../services/category.js'
 
 const items = ref([])
+const categories = ref([])
 const searchQuery = ref('')
 const activeFilter = ref('All')
 const itemName = ref('')
-const itemCategory = ref('Entrées')
+const itemCategory = ref('')
 const itemReason = ref('')
 const formError = ref('')
-const storageError = ref('')
 const savedNotice = ref('')
 const apiError = ref('')
+const loading = ref(true)
 
 const filters = ['All', '86 List', 'Available']
 const unavailableCount = computed(() => items.value.filter((item) => item.status === '86').length)
@@ -44,7 +37,7 @@ const filteredItems = computed(() => {
 const mapMenuItem = (item) => ({
   id: item.id,
   name: item.name,
-  category: item.category?.name || itemCategory.value,
+  category: item.category?.name || categories.value.find((category) => category.id === item.category_id)?.name || 'Uncategorized',
   reason: item.description || 'Temporarily unavailable',
   status: item.status === 'unavailable' ? '86' : 'Available',
   updatedAt: item.updated_at || new Date().toISOString(),
@@ -57,12 +50,17 @@ async function addItem() {
     formError.value = 'Enter a menu item name.'
     return
   }
+  if (!itemCategory.value) {
+    formError.value = 'Choose a menu category.'
+    return
+  }
   if (items.value.some((item) => item.name.toLowerCase() === name.toLowerCase() && item.status === '86')) {
     formError.value = 'This item is already on the 86 List.'
     return
   }
   try {
     const response = await createMenuItem({
+      category_id: itemCategory.value,
       name,
       description: itemReason.value.trim() || 'Temporarily unavailable',
       price: 0,
@@ -100,16 +98,28 @@ function formatUpdatedAt(value) {
     : date.toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' })
 }
 
-onMounted(async () => {
+async function loadMenuAvailability() {
+  loading.value = true
+  apiError.value = ''
   try {
-    const response = await fetchMenuItems()
-    const payload = response.data
+    const [categoryResponse, itemResponse] = await Promise.all([
+      fetchCategories(),
+      fetchMenuItems(),
+    ])
+    const categoryPayload = categoryResponse.data
+    categories.value = Array.isArray(categoryPayload) ? categoryPayload : categoryPayload?.data || []
+    itemCategory.value = categories.value[0]?.id ?? ''
+    const payload = itemResponse.data
     const menuItems = Array.isArray(payload) ? payload : payload?.data || []
     items.value = menuItems.map(mapMenuItem)
   } catch (error) {
     apiError.value = error.message || 'Unable to load menu items.'
+  } finally {
+    loading.value = false
   }
-})
+}
+
+onMounted(loadMenuAvailability)
 </script>
 
 <template>
@@ -125,9 +135,15 @@ onMounted(async () => {
       </RouterLink>
     </section>
 
-    <div v-if="apiError" class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">{{ apiError }}</div>
-    <div v-if="storageError" class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">{{ storageError }}</div>
+    <div v-if="apiError" class="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
+      <span>{{ apiError }}</span>
+      <button type="button" class="shrink-0 font-semibold underline" :disabled="loading" @click="loadMenuAvailability">Retry</button>
+    </div>
     <div v-if="savedNotice" class="mb-4 rounded-lg border border-emerald-200 bg-emerald-50 px-3 py-2 text-xs text-emerald-800" role="status">{{ savedNotice }}</div>
+    <p v-if="loading" role="status" aria-live="polite" class="mb-4 flex items-center gap-2 rounded-lg border border-slate-200 bg-white px-3 py-3 text-xs text-slate-600">
+      <span aria-hidden="true" class="size-3.5 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent"></span>
+      Loading menu availability…
+    </p>
 
     <section class="mb-5 grid gap-3 sm:grid-cols-3" aria-label="86 List summary">
       <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
@@ -151,14 +167,15 @@ onMounted(async () => {
           <input v-model="itemName" required maxlength="80" placeholder="e.g. Pan-seared salmon" class="mt-1.5 h-9 w-full rounded-md border border-slate-200 px-3 text-xs outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" />
         </label>
         <label class="text-[10px] font-semibold text-slate-600">Category
-          <select v-model="itemCategory" class="mt-1.5 h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-xs outline-none focus:border-emerald-700">
-            <option>Entrées</option><option>Appetizers</option><option>Sides</option><option>Desserts</option><option>Beverages</option>
+          <select v-model="itemCategory" required :disabled="loading || categories.length === 0" class="mt-1.5 h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-xs outline-none focus:border-emerald-700 disabled:opacity-50">
+            <option value="" disabled>Select a category</option>
+            <option v-for="category in categories" :key="category.id" :value="category.id">{{ category.name }}</option>
           </select>
         </label>
         <label class="text-[10px] font-semibold text-slate-600">Reason
           <input v-model="itemReason" maxlength="120" placeholder="Optional reason" class="mt-1.5 h-9 w-full rounded-md border border-slate-200 px-3 text-xs outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" />
         </label>
-        <button type="submit" class="inline-flex h-9 items-center justify-center gap-1.5 self-end rounded-md bg-emerald-950 px-3 text-xs font-semibold text-white hover:bg-emerald-900"><Plus :size="14" />Add to 86 List</button>
+        <button type="submit" :disabled="loading || categories.length === 0" class="inline-flex h-9 items-center justify-center gap-1.5 self-end rounded-md bg-emerald-950 px-3 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"><Plus :size="14" />Add to 86 List</button>
       </form>
       <p v-if="formError" class="mt-2 text-[11px] text-rose-600" role="alert">{{ formError }}</p>
     </section>
@@ -186,11 +203,11 @@ onMounted(async () => {
             <p class="mt-1 text-[10px] text-slate-500">{{ item.category }} <span class="mx-1 text-slate-300">·</span>{{ item.reason }}</p>
             <p class="mt-1 text-[9px] text-slate-400">Updated {{ formatUpdatedAt(item.updatedAt) }}</p>
           </div>
-          <button type="button" class="inline-flex items-center justify-center gap-1.5 self-start rounded-md border px-3 py-2 text-[10px] font-semibold sm:self-auto" :class="item.status === '86' ? 'border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'border-rose-200 text-rose-700 hover:bg-rose-50'" @click="toggleAvailability(item)">
+          <button type="button" :disabled="loading" class="inline-flex items-center justify-center gap-1.5 self-start rounded-md border px-3 py-2 text-[10px] font-semibold sm:self-auto disabled:opacity-50" :class="item.status === '86' ? 'border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'border-rose-200 text-rose-700 hover:bg-rose-50'" @click="toggleAvailability(item)">
             <Undo2 :size="13" />{{ item.status === '86' ? 'Mark available' : 'Mark unavailable' }}
           </button>
         </article>
-        <p v-if="filteredItems.length === 0" class="px-5 py-12 text-center text-xs text-slate-500">No items match this filter.</p>
+        <p v-if="!loading && !apiError && filteredItems.length === 0" class="px-5 py-12 text-center text-xs text-slate-500">No items match this filter.</p>
       </div>
     </section>
   </KitchenRoleLayout>

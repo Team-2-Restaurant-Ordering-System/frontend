@@ -6,6 +6,7 @@ import KitchenRoleLayout from './KitchenRoleLayout.vue'
 import { fetchOrders } from '../../services/order.js'
 
 const history = ref([])
+const loading = ref(true)
 const error = ref('')
 
 const searchQuery = ref('')
@@ -63,6 +64,8 @@ const mapHistoryOrder = (order) => {
 }
 
 onMounted(async () => {
+  loading.value = true
+  error.value = ''
   try {
     const response = await fetchOrders()
     const payload = response.data
@@ -72,6 +75,8 @@ onMounted(async () => {
       .map(mapHistoryOrder)
   } catch (err) {
     error.value = err.message || 'Unable to load order history.'
+  } finally {
+    loading.value = false
   }
 })
 
@@ -118,8 +123,12 @@ function formatTime(value) {
       </RouterLink>
     </section>
 
-    <p v-if="error" class="mb-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+    <p v-if="error" role="alert" class="mb-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
       {{ error }}
+    </p>
+    <p v-if="loading" role="status" aria-live="polite" class="mb-5 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+      <span aria-hidden="true" class="size-3.5 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent"></span>
+      Loading order history…
     </p>
 
     <section class="mb-5 grid gap-3 sm:grid-cols-3" aria-label="Order history summary">
@@ -164,7 +173,7 @@ function formatTime(value) {
               <td class="px-4 py-3"><span class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-semibold" :class="order.status === 'Completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"><CheckCircle2 v-if="order.status === 'Completed'" :size="11" /><XCircle v-else :size="11" />{{ order.status }}</span></td>
               <td class="px-4 py-3"><button type="button" class="font-semibold text-emerald-800 hover:underline" :aria-expanded="selectedOrder?.id === order.id" @click="selectedOrder = selectedOrder?.id === order.id ? null : order">Details</button></td>
             </tr>
-            <tr v-if="filteredHistory.length === 0"><td colspan="7" class="px-5 py-12 text-center text-xs text-slate-500">No tickets match these filters.</td></tr>
+            <tr v-if="!loading && !error && filteredHistory.length === 0"><td colspan="7" class="px-5 py-12 text-center text-xs text-slate-500">No tickets match these filters.</td></tr>
           </tbody>
         </table>
       </div>

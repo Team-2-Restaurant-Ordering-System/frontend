@@ -20,6 +20,7 @@ const soundEnabled = ref(true)
 const lastBumped = ref(null)
 const completedToday = ref(124)
 const orders = ref([])
+const loading = ref(true)
 const error = ref('')
 
 const stationFor = (order) => {
@@ -76,6 +77,8 @@ const mapOrder = (order) => {
 }
 
 onMounted(async () => {
+  loading.value = true
+  error.value = ''
   try {
     const response = await fetchOrders()
     const payload = response.data
@@ -87,6 +90,8 @@ onMounted(async () => {
       .filter((order) => String(order.status).toLowerCase() === 'completed').length
   } catch (err) {
     error.value = err.message || 'Unable to load kitchen orders.'
+  } finally {
+    loading.value = false
   }
 })
 
@@ -180,8 +185,12 @@ async function toggleFullscreen() {
 
 <template>
   <KitchenRoleLayout active-page="display" page-title="Kitchen Display (KDS)">
-    <p v-if="error" class="mb-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+    <p v-if="error" role="alert" class="mb-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
       {{ error }}
+    </p>
+    <p v-if="loading" role="status" aria-live="polite" class="mb-5 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+      <span aria-hidden="true" class="size-3.5 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent"></span>
+      Loading kitchen tickets…
     </p>
 
     <!-- Station Toolbar -->
@@ -318,7 +327,7 @@ async function toggleFullscreen() {
         </footer>
       </article>
 
-      <div v-if="visibleOrders.length === 0" class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center text-sm text-slate-500">
+      <div v-if="!loading && !error && visibleOrders.length === 0" class="col-span-full rounded-2xl border border-dashed border-slate-300 bg-white py-16 text-center text-sm text-slate-500">
         No active tickets for {{ activeStation }}.
       </div>
     </section>

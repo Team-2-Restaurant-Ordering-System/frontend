@@ -22,6 +22,7 @@ const stationDefinitions = [
 ]
 
 const orders = ref([])
+const loading = ref(true)
 const error = ref('')
 
 const elapsedMinutes = (order) => {
@@ -65,6 +66,8 @@ const mapTicket = (order) => {
 }
 
 onMounted(async () => {
+  loading.value = true
+  error.value = ''
   try {
     const response = await fetchOrders()
     const payload = response.data
@@ -72,6 +75,8 @@ onMounted(async () => {
     orders.value = orderList
   } catch (err) {
     error.value = err.message || 'Unable to load kitchen orders.'
+  } finally {
+    loading.value = false
   }
 })
 
@@ -124,8 +129,12 @@ const totalStationTickets = computed(() => stations.value.reduce((total, station
       </RouterLink>
     </section>
 
-    <p v-if="error" class="mb-6 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+    <p v-if="error" role="alert" class="mb-6 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
       {{ error }}
+    </p>
+    <p v-if="loading" role="status" aria-live="polite" class="mb-6 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+      <span aria-hidden="true" class="size-3.5 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent"></span>
+      Loading kitchen orders…
     </p>
 
     <section class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Kitchen service summary">
@@ -262,7 +271,7 @@ const totalStationTickets = computed(() => stations.value.reduce((total, station
             <p class="mt-0.5 text-xs text-slate-600">Table {{ delayedTickets[0].table }} • {{ delayedTickets[0].station }} • {{ delayedTickets[0].elapsedMinutes }} minutes</p>
           </div>
         </article>
-        <p v-else class="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
+        <p v-else-if="!loading && !error" class="rounded-xl border border-dashed border-slate-200 px-4 py-6 text-center text-xs text-slate-500">
           No tickets currently need attention.
         </p>
 

@@ -7,6 +7,7 @@ import { fetchOrders, updateOrderStatus } from '../../../services/order.js'
 const search = ref('')
 const activeStation = ref('All stations')
 const orders = ref([])
+const loading = ref(true)
 const error = ref('')
 
 const statusLabel = (status) => ({
@@ -49,6 +50,8 @@ const mapOrder = (order) => {
 }
 
 onMounted(async () => {
+  loading.value = true
+  error.value = ''
   try {
     const response = await fetchOrders()
     const payload = response.data
@@ -56,6 +59,8 @@ onMounted(async () => {
     orders.value = orderList.map(mapOrder)
   } catch (err) {
     error.value = err.message || 'Unable to load kitchen orders.'
+  } finally {
+    loading.value = false
   }
 })
 
@@ -81,11 +86,13 @@ const statusClass = (status) => ({
 }[status])
 
 async function advanceOrder(order) {
-  const status = order.status === 'Pending' ? 'preparing' : 'ready'
+  const previousStatus = order.status
+  const status = previousStatus === 'Pending' ? 'preparing' : 'ready'
+  order.status = status === 'preparing' ? 'In progress' : 'Ready'
   try {
     await updateOrderStatus(order.numericId ?? order.id, status)
-    order.status = status === 'preparing' ? 'In progress' : 'Ready'
   } catch (err) {
+    order.status = previousStatus
     error.value = err.message || 'Unable to update order status.'
   }
 }
@@ -111,8 +118,12 @@ async function advanceOrder(order) {
         </label>
       </header>
 
-      <p v-if="error" class="mb-6 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+      <p v-if="error" role="alert" class="mb-6 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
         {{ error }}
+      </p>
+      <p v-if="loading" role="status" aria-live="polite" class="mb-6 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+        <span aria-hidden="true" class="size-3.5 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent"></span>
+        Loading kitchen orders…
       </p>
 
       <section class="mb-6 grid gap-4 sm:grid-cols-3" aria-label="Kitchen order summary">
@@ -183,7 +194,7 @@ async function advanceOrder(order) {
               <span v-else class="text-xs font-bold text-emerald-700">Ready for pickup</span>
             </div>
           </article>
-          <div v-if="visibleOrders.length === 0" class="col-span-full rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500">
+          <div v-if="!loading && !error && visibleOrders.length === 0" class="col-span-full rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500">
             No order tickets match this search.
           </div>
         </div>

@@ -1,7 +1,6 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { Pencil, Plus, Search, Trash2, UtensilsCrossed } from '@lucide/vue'
-import { useMenuStore } from '../../../composables/useMenuStore.js'
 import { formatMoney } from '../../../utils/format.js'
 import ModalDialog from '../../../components/admin/ModalDialog.vue'
 import ConfirmDialog from '../../../components/admin/ConfirmDialog.vue'
@@ -17,13 +16,20 @@ import {
 // v-model:category-filter lets the Categories tab jump here with a filter applied.
 const categoryFilter = defineModel('categoryFilter', { type: String, default: 'all' })
 
-const store = useMenuStore()
+const categories = ref([])
+const items = ref([])
+const loading = ref(true)
 const search = ref('')
 const modal = ref(null) // { type: 'add' | 'edit' | 'delete', item? }
 const error = ref('')
 const close = () => (modal.value = null)
 
-const catName = (id) => store.state.categories.find((c) => c.id === id)?.name ?? '—'
+const catName = (id) => categories.value.find((category) => category.id === id)?.name ?? '—'
+
+const responseList = (response) => {
+  const payload = response.data
+  return Array.isArray(payload) ? payload : payload?.data || []
+}
 
 const mapMenuItem = (item) => ({
   id: item.id,
@@ -33,7 +39,7 @@ const mapMenuItem = (item) => ({
   description: item.description || '',
   imageUrl: item.image ?? item.imageUrl ?? '',
   available: item.status ? item.status === 'available' : item.available ?? true,
-  itemType: item.item_type ?? 'food',
+  itemType: item.item_type ?? item.itemType ?? 'food',
 })
 
 const toPayload = (data) => ({
@@ -47,22 +53,28 @@ const toPayload = (data) => ({
 })
 
 onMounted(async () => {
+  loading.value = true
+  error.value = ''
   try {
     const [categoryResponse, itemResponse] = await Promise.all([
       fetchCategories(),
       fetchMenuItems(),
     ])
-    store.state.categories = categoryResponse.data || []
-    store.state.items = (itemResponse.data || []).map(mapMenuItem)
+    categories.value = responseList(categoryResponse)
+    items.value = responseList(itemResponse).map(mapMenuItem)
   } catch (err) {
     error.value = err.message || 'Unable to load menu items.'
+  } finally {
+    loading.value = false
   }
 })
 
 async function addItem(data) {
   try {
     const response = await createMenuItem(toPayload(data))
-    store.state.items.push(mapMenuItem(response.data))
+    const created = response.data?.data ?? response.data
+    if (!created?.id) throw new Error('The server did not return the created menu item.')
+    items.value.push(mapMenuItem(created))
     close()
   } catch (err) {
     error.value = err.message || 'Unable to add menu item.'
@@ -72,9 +84,9 @@ async function addItem(data) {
 async function editItem(item, data) {
   try {
     const response = await updateMenuItem(item.id, toPayload({ ...data, itemType: item.itemType }))
-    const updated = mapMenuItem(response.data || { ...item, ...data })
-    const index = store.state.items.findIndex((entry) => entry.id === item.id)
-    if (index !== -1) store.state.items[index] = updated
+    const updated = response.data?.data ?? response.data ?? { ...item, ...data }
+    const index = items.value.findIndex((entry) => entry.id === item.id)
+    if (index !== -1) items.value[index] = mapMenuItem(updated)
     close()
   } catch (err) {
     error.value = err.message || 'Unable to update menu item.'
@@ -84,7 +96,7 @@ async function editItem(item, data) {
 async function removeItem(item) {
   try {
     await deleteMenuItem(item.id)
-    store.state.items = store.state.items.filter((entry) => entry.id !== item.id)
+    items.value = items.value.filter((entry) => entry.id !== item.id)
     close()
   } catch (err) {
     error.value = err.message || 'Unable to delete menu item.'
@@ -104,7 +116,7 @@ async function toggleAvailability(item) {
 
 const filtered = computed(() => {
   const q = search.value.trim().toLowerCase()
-  return store.state.items.filter(
+  return items.value.filter(
     (i) =>
       (categoryFilter.value === 'all' || i.categoryId === categoryFilter.value) &&
       (!q || i.name.toLowerCase().includes(q) || i.description.toLowerCase().includes(q)),
@@ -136,11 +148,12 @@ const filtered = computed(() => {
           class="rounded-lg border border-slate-200 bg-slate-50/50 px-3 py-1.5 text-xs focus:border-emerald-600 focus:outline-none"
         >
           <option value="all">All categories</option>
-          <option v-for="c in store.state.categories" :key="c.id" :value="c.id">{{ c.name }}</option>
+          <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.name }}</option>
         </select>
         <button
           type="button"
-          class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-900"
+          :disabled="loading || categories.length === 0"
+          class="inline-flex items-center justify-center gap-2 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-sm hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"
           @click="modal = { type: 'add' }"
         >
           <Plus :size="15" /> Add item
@@ -148,8 +161,12 @@ const filtered = computed(() => {
       </div>
     </div>
 
-    <p v-if="error" class="border-b border-rose-100 bg-rose-50 px-5 py-2 text-xs font-semibold text-rose-600">
+    <p v-if="error" role="alert" class="border-b border-rose-100 bg-rose-50 px-5 py-2 text-xs font-semibold text-rose-600">
       {{ error }}
+    </p>
+    <p v-if="loading" role="status" aria-live="polite" class="flex items-center gap-2 border-b border-slate-100 px-5 py-3 text-xs text-slate-600">
+      <span aria-hidden="true" class="size-3.5 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent"></span>
+      Loading menu items…
     </p>
 
     <div class="w-full overflow-x-auto">
@@ -201,7 +218,7 @@ const filtered = computed(() => {
             </td>
           </tr>
 
-          <tr v-if="filtered.length === 0">
+          <tr v-if="!loading && !error && filtered.length === 0">
             <td colspan="5" class="py-12 text-center text-slate-400">
               <UtensilsCrossed :size="24" class="mx-auto mb-2 text-slate-300" />
               No items found.
@@ -213,7 +230,7 @@ const filtered = computed(() => {
 
     <ModalDialog v-if="modal?.type === 'add'" title="Add menu item" @close="close">
       <ItemForm
-        :categories="store.state.categories"
+        :categories="categories"
         :default-category-id="categoryFilter !== 'all' ? categoryFilter : ''"
         @cancel="close"
         @submit="addItem"
@@ -223,7 +240,7 @@ const filtered = computed(() => {
     <ModalDialog v-if="modal?.type === 'edit'" title="Edit menu item" @close="close">
       <ItemForm
         :initial="modal.item"
-        :categories="store.state.categories"
+        :categories="categories"
         @cancel="close"
         @submit="(data) => editItem(modal.item, data)"
       />
