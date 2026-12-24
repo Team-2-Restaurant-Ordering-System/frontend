@@ -3,6 +3,15 @@ import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { AlertCircle, Check, Plus, Search, Undo2 } from '@lucide/vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
+<<<<<<< Updated upstream
+=======
+import {
+  fetchMenuItems,
+  createMenuItem,
+  updateMenuItemAvailability,
+} from '../../services/menuItem.js'
+import { fetchCategories } from '../../services/category.js'
+>>>>>>> Stashed changes
 
 const storageKey = 'culinaryos.kitchen.86-list'
 const initialItems = [
@@ -92,10 +101,23 @@ function addItem() {
   persistItems()
 }
 
+<<<<<<< Updated upstream
 function toggleAvailability(item) {
   item.status = item.status === '86' ? 'Available' : '86'
   item.updatedAt = new Date().toISOString()
   persistItems()
+=======
+async function toggleAvailability(item) {
+  const unavailable = item.status !== '86'
+  try {
+    await updateMenuItemAvailability(item.id, unavailable ? 'unavailable' : 'available')
+    item.status = unavailable ? '86' : 'Available'
+    item.updatedAt = new Date().toISOString()
+    apiError.value = ''
+  } catch (error) {
+    apiError.value = error.message || 'Unable to update menu item availability.'
+  }
+>>>>>>> Stashed changes
 }
 
 function formatUpdatedAt(value) {

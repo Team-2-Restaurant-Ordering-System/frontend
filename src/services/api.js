@@ -37,6 +37,15 @@ export async function apiRequest(path, options = {}) {
   return data
 }
 
+export function buildQuery(params = {}) {
+  const query = new URLSearchParams(
+    Object.fromEntries(
+      Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '')
+    )
+  ).toString()
+  return query ? `?${query}` : ''
+}
+
 export const api = {
   get: (path, options) => apiRequest(path, { ...options, method: 'GET' }),
   post: (path, body, options) => apiRequest(path, { ...options, method: 'POST', body }),

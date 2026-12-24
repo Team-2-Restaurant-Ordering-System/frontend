@@ -837,6 +837,7 @@ Requires `auth:sanctum` token. Creating notifications (`POST`) additionally requ
 | `/menu-items/{menu_item}` | `GET` | Public | Get single menu item with `category` |
 | `/menu-items` | `POST` | `manage_menu` | Create a menu item |
 | `/menu-items/{menu_item}` | `PUT` / `PATCH` | `manage_menu` | Update a menu item |
+| `/menu-items/{id}/availability` | `PATCH` | `manage_menu` or `manage_kitchen` | Toggle item availability (`status`: `available` or `unavailable`) |
 | `/menu-items/{menu_item}` | `DELETE` | `manage_menu` | Delete a menu item (`409` if referenced by orders) |
 
 **Query Params for `GET /menu-items`:** `category_id`, `item_type` (e.g. `food`, `drink`), `status` (e.g. `available`).
@@ -967,11 +968,14 @@ All endpoints in this section require permission **`manage_tables`** or **`creat
 
 ### 5.2 Dining Sessions (`DiningSessionController`)
 
+- **Read & Close routes** (`GET /dining-sessions`, `GET /dining-sessions/{id}`, `POST /dining-sessions/{id}/close`) allow `manage_tables`, `create_orders`, or `manage_payments` (accessible to Admin, Waiter, and Cashier).
+- **Write/Delete routes** (`POST /dining-sessions`, `PUT/PATCH /dining-sessions/{id}`, `DELETE /dining-sessions/{id}`) require `manage_tables` or `create_orders`.
+
 | Endpoint | Method | Description |
 | --- | --- | --- |
-| `/dining-sessions` | `GET` | List all dining sessions with `table` |
+| `/dining-sessions` | `GET` | List dining sessions (`?status=active\|closed`) with `table`, `orders.items.menuItem`, `orders.payments`, and `payments` |
 | `/dining-sessions` | `POST` | Open a new session on an available table (sets table to `occupied`) |
-| `/dining-sessions/{dining_session}` | `GET` | Get session with `table`, `orders`, and `payments` |
+| `/dining-sessions/{dining_session}` | `GET` | Get session with `table`, `orders.items.menuItem`, `orders.payments`, and `payments.user` |
 | `/dining-sessions/{dining_session}` | `PUT` / `PATCH` | Update `guest_name`, `guest_count`, `notes` |
 | `/dining-sessions/{id}/close` | `POST` | Close an active session (sets session `closed` & table `available`) |
 | `/dining-sessions/{dining_session}` | `DELETE` | Delete closed session (`409` if active or has orders/payments) |
@@ -1020,26 +1024,37 @@ All endpoints in this section require permission **`manage_tables`** or **`creat
 
 | Endpoint | Method | Permission | Description |
 | --- | --- | --- | --- |
-| `/orders` | `GET` | `view_orders` | Paginated orders (15/page) with `user`, `session`, `items`, `payments` |
-| `/orders` | `POST` | `create_orders` | Create a new order (`status` defaults to `pending`) |
-| `/orders/{order}` | `GET` | `view_orders` | Get order with `user`, `session`, `items.menuItem`, `payments`, `statusHistories` |
-| `/orders/{order}` | `PUT` / `PATCH` | `update_orders` | Update `session_id`, `order_type`, or `note` |
-| `/orders/{id}/status` | `PATCH` | `update_orders` or `manage_kitchen` | Update kitchen/order status |
+| `/orders` | `GET` | `view_orders` | Paginated orders (`?status=`, `?order_type=`, `?session_id=`, `?search=`, `?per_page=`) with `user`, `session.table`, `items.menuItem`, `payments`, `statusHistories`, `cancellationReasons` |
+| `/orders/cancellations` | `GET` | `view_orders` | Paginated cancellation history (`?search=`, `?per_page=`) with `order.session.table`, `order.user`, and `user` |
+| `/orders` | `POST` | `create_orders` | Create a new order (supports optional `items` array; calculates `total_amount` automatically) |
+| `/orders/{order}` | `GET` | `view_orders` | Get order with `user`, `session.table`, `items.menuItem`, `payments.user`, `statusHistories.user`, `cancellationReasons.user` |
+| `/orders/{order}` | `PUT` / `PATCH` | `update_orders` | Update `session_id`, `order_type`, `note`, and optionally replace `items` (recalculates `total_amount`) |
+| `/orders/{orderId}/items` | `POST` | `update_orders` | Add a menu item to an open order and recalculate `total_amount` |
+| `/orders/{orderId}/items/{itemId}` | `DELETE` | `update_orders` | Remove an order item from an unpaid/open order and recalculate `total_amount` |
+| `/orders/{id}/status` | `PATCH` | `update_orders` or `manage_kitchen` | Update kitchen/order status (`pending`, `preparing`, `ready`, `completed`, `cancelled`) and record `OrderStatusHistory` |
+| `/orders/{id}/cancel` | `POST` | `cancel_orders` or `update_orders` | Cancel an unpaid/incomplete order with a required `reason` and optional `description` |
 | `/orders/{order}` | `DELETE` | `cancel_orders` | Delete order (`422` if order already has payments) |
 
 **Fields for `POST /orders`:**
 | Field | Type | Required | Rules |
 | --- | --- | --- | --- |
-| `session_id` | integer | No | Nullable, exists in `dining_sessions.id` |
+| `session_id` | integer | No | Nullable, exists in `dining_sessions.id` (must not be `closed`) |
 | `order_type` | string | No | `dine_in` (default), `takeaway`, or `delivery` |
 | `note` | string | No | Nullable |
+| `items` | array | No | Min 1 item when provided |
+| `items.*.menu_item_id` | integer | Yes (with `items`) | Exists in `menu_items.id` (must be `available`) |
+| `items.*.quantity` | integer | Yes (with `items`) | `1` to `100` |
+| `items.*.note` | string | No | Nullable, max 500 chars |
 
 **Example `POST /orders` Request:**
 ```json
 {
   "session_id": 1,
   "order_type": "dine_in",
-  "note": "No peanuts"
+  "note": "No peanuts",
+  "items": [
+    { "menu_item_id": 1, "quantity": 2, "note": "Medium rare" }
+  ]
 }
 ```
 
@@ -1055,14 +1070,26 @@ All endpoints in this section require permission **`manage_tables`** or **`creat
     "order_number": "ORD-8X3K9P2M1Q",
     "order_type": "dine_in",
     "status": "pending",
-    "total_amount": "0.00",
-    "note": "No peanuts"
+    "total_amount": "76.00",
+    "note": "No peanuts",
+    "items": []
   }
 }
 ```
 
+**Cancel Order (`POST /api/orders/{id}/cancel`):**
+- **Fields:** `reason` (string, required, max 255), `description` (string, optional, max 1000)
+- **Example Request:**
+```json
+{
+  "reason": "Customer changed mind",
+  "description": "Switched to another dish before preparation"
+}
+```
+- **Error Responses (`422`):** Already cancelled, already completed, or has paid payments.
+
 **Update Order Status (`PATCH /orders/{id}/status`):**
-- **Fields:** `status` (string, required, max 20 chars — e.g. `pending`, `preparing`, `ready`, `completed`, `cancelled`)
+- **Fields:** `status` (`pending`, `preparing`, `ready`, `completed`, `cancelled` — required), `note` (optional), `reason` (optional when cancelling)
 - **Example Request:**
 ```json
 {
@@ -1097,11 +1124,11 @@ All payment routes require permission **`manage_payments`**.
 
 | Endpoint | Method | Description |
 | --- | --- | --- |
-| `/payments` | `GET` | Paginated payments (15/page) with `order`, `user`, `diningSession` |
-| `/payments` | `POST` | Create a payment (starts in `pending` status) |
-| `/payments/{id}` | `GET` | Get single payment with `order`, `user`, `diningSession` |
+| `/payments` | `GET` | Paginated payments (`?status=`, `?payment_method=`, `?dining_session_id=`, `?order_id=`, `?search=`, `?per_page=`) with `order.items.menuItem`, `user`, `diningSession.table` |
+| `/payments` | `POST` | Create a payment (starts in `pending` status; prevents duplicate pending payments, cancelled orders, and over-payments) |
+| `/payments/{id}` | `GET` | Get single payment with `order.items.menuItem`, `user`, `diningSession.table` |
 | `/payments/{id}/status` | `PATCH` | Transition a `pending` payment to `paid`, `failed`, or `cancelled` |
-| `/orders/{orderId}/payment` | `GET` | List all payments for a specific order |
+| `/orders/{orderId}/payment` | `GET` | List all payments for an order + `summary` (`order_total`, `paid_amount`, `remaining_balance`) |
 
 **Fields for `POST /payments`:**
 | Field | Type | Required | Rules |
