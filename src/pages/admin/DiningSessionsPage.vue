@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import AdminLayout from '../../layouts/AdminLayout.vue'
 import SessionDetailsDrawer from '../../components/ui/SessionDetailsDrawer.vue'
 import {
@@ -18,7 +18,6 @@ import {
   X
 } from '@lucide/vue'
 import {
-  SERVERS,
   ZONES,
   calculateSessionSubtotal,
   useTablesAndSessions
@@ -29,8 +28,9 @@ const {
   activeSessions,
   sessionHistory,
   sessionStats,
-  startSession
+  startSession, refresh, loading, error
 } = useTablesAndSessions()
+onMounted(() => refresh().catch(() => {}))
 
 const activeTab = ref('active') // 'active' | 'history'
 const search = ref('')
@@ -57,12 +57,11 @@ const newSessionForm = ref({
   tableId: '',
   guestName: '',
   guests: 2,
-  server: SERVERS[0],
   notes: ''
 })
 
 const seatableTables = computed(() =>
-  tables.value.filter((t) => t.status === 'Available' || t.status === 'Reserved')
+  tables.value.filter((t) => t.status === 'Available')
 )
 
 const filteredActiveSessions = computed(() => {
@@ -110,7 +109,7 @@ function sessionBadgeClass(status) {
     Ordering: 'bg-amber-50 text-amber-700 border-amber-200',
     Dining: 'bg-emerald-50 text-emerald-700 border-emerald-200',
     'Bill Requested': 'bg-rose-50 text-rose-700 border-rose-200',
-    Settled: 'bg-slate-100 text-slate-700 border-slate-200',
+    Closed: 'bg-slate-100 text-slate-700 border-slate-200',
     Cancelled: 'bg-rose-50 text-rose-600 border-rose-200'
   }[status] || 'bg-slate-100 text-slate-700 border-slate-200'
 }
@@ -126,18 +125,18 @@ function openNewSessionModal() {
     tableId: seatableTables.value[0]?.id || '',
     guestName: '',
     guests: 2,
-    server: SERVERS[0],
     notes: ''
   }
   newSessionModalOpen.value = true
 }
 
-function submitNewSession() {
+async function submitNewSession() {
   if (!newSessionForm.value.tableId) {
-    newSessionError.value = 'Please select an available or reserved table.'
+    newSessionError.value = 'Please select an available table.'
     return
   }
-  const created = startSession(newSessionForm.value)
+  let created
+  try { created = await startSession(newSessionForm.value) } catch (err) { newSessionError.value = err.message; return }
   newSessionModalOpen.value = false
   if (created) {
     activeTab.value = 'active'
@@ -152,6 +151,8 @@ function activeSessionTotal(session) {
 
 <template>
   <AdminLayout>
+    <p v-if="loading" class="mb-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600">Loading dining sessions…</p>
+    <p v-else-if="error" class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
     <!-- Toast Notification -->
     <Transition
       enter-active-class="transition duration-200 ease-out"
@@ -326,7 +327,7 @@ function activeSessionTotal(session) {
               class="rounded-lg border border-slate-200 bg-white px-3 py-2 text-xs font-medium text-slate-700 focus:border-emerald-600 focus:outline-none"
             >
               <option value="All">All Outcomes</option>
-              <option value="Settled">Settled</option>
+              <option value="Closed">Closed</option>
               <option value="Cancelled">Cancelled</option>
             </select>
           </template>
@@ -564,16 +565,6 @@ function activeSessionTotal(session) {
           </div>
 
           <div>
-            <label class="mb-1 block text-xs font-semibold text-slate-700">Assigned Server</label>
-            <select
-              v-model="newSessionForm.server"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-            >
-              <option v-for="srv in SERVERS" :key="srv" :value="srv">{{ srv }}</option>
-            </select>
-          </div>
-
-          <div>
             <label class="mb-1 block text-xs font-semibold text-slate-700">Session Notes</label>
             <textarea
               v-model="newSessionForm.notes"
@@ -609,8 +600,7 @@ function activeSessionTotal(session) {
       :is-history="selectedIsHistory"
       @close="selectedSessionId = null"
       @updated="showToast($event)"
-      @settled="(s) => { selectedSessionId = null; showToast(`Settled ${s.id} ($${s.total.toFixed(2)})`) }"
-      @cancelled="(s) => { selectedSessionId = null; showToast(`Cancelled ${s.id}`) }"
+      @closed="(s) => { selectedSessionId = null; showToast(`Closed session ${s.id}`) }"
     />
   </AdminLayout>
 </template>

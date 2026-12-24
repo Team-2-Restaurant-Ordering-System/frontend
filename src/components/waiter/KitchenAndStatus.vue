@@ -1,24 +1,24 @@
-<script setup>
-import { computed, ref } from 'vue'
+﻿<script setup>
+import { computed, onMounted, ref } from 'vue'
 import WaiterLayout from './WaiterLayout.vue'
 import { Check, Clock3, Search } from '@lucide/vue'
+import { useTablesAndSessions } from '../../composables/useTablesAndSessions'
 
 const station = ref('All stations')
 const search = ref('')
-const tickets = ref([
-  { id: '#ORD-1094', table: 'T-02', station: 'Kitchen', items: 'Pan-Seared Halibut ×2, Ribeye Steak ×1', elapsed: 18, status: 'Ready' },
-  { id: '#ORD-1093', table: 'P-01', station: 'Kitchen', items: 'Truffle Tagliatelle ×2, Burrata Salad', elapsed: 12, status: 'In Progress' },
-  { id: '#ORD-1092', table: 'T-04', station: 'Kitchen', items: 'Wagyu Burger ×1, Sweet Potato Fries', elapsed: 8, status: 'Pending' },
-  { id: '#ORD-1091', table: 'BAR-03', station: 'Bar', items: 'Smoked Old Fashioned ×2, Sparkling Water', elapsed: 6, status: 'In Progress' },
-])
-
+const { orders, activeSessions, advanceOrder, refresh, loading, error } = useTablesAndSessions()
+onMounted(() => refresh().catch(() => {}))
+const tickets = computed(() => orders.value.filter((order) => !['Served', 'Cancelled'].includes(order.status)).map((order) => {
+  const session = activeSessions.value.find((item) => String(item.id) === String(order.sessionId))
+  return { ...order, table: session?.tableCode || order.table || 'â€”', station: order.station || 'Kitchen', elapsed: order.raw?.created_at ? Math.max(1, Math.floor((Date.now() - new Date(order.raw.created_at).getTime()) / 60000)) : 0, itemsText: order.items.map((item) => `${item.name} Ã—${item.qty}`).join(', ') }
+}))
 const visible = computed(() => tickets.value.filter((ticket) =>
   (station.value === 'All stations' || ticket.station === station.value) &&
-  (!search.value || `${ticket.id} ${ticket.table} ${ticket.items}`.toLowerCase().includes(search.value.toLowerCase()))
+  (!search.value || `${ticket.id} ${ticket.table} ${ticket.itemsText}`.toLowerCase().includes(search.value.toLowerCase()))
 ))
 
-function advance(ticket) {
-  ticket.status = ticket.status === 'Pending' ? 'In Progress' : 'Ready'
+async function advance(ticket) {
+  try { await advanceOrder(ticket) } catch (err) { error.value = err.message }
 }
 </script>
 
@@ -59,7 +59,7 @@ function advance(ticket) {
         <div class="flex items-start justify-between gap-3">
           <div>
             <p class="text-base font-bold text-emerald-800">{{ ticket.id }}</p>
-            <p class="mt-0.5 text-xs font-medium text-slate-500">{{ ticket.table }} • {{ ticket.station }}</p>
+            <p class="mt-0.5 text-xs font-medium text-slate-500">{{ ticket.table }} â€¢ {{ ticket.station }}</p>
           </div>
           <span
             class="rounded-full px-2.5 py-1 text-[11px] font-semibold"
@@ -69,7 +69,7 @@ function advance(ticket) {
           </span>
         </div>
 
-        <p class="my-4 flex-1 border-y border-slate-100 py-4 text-sm leading-relaxed text-slate-700">{{ ticket.items }}</p>
+        <p class="my-4 flex-1 border-y border-slate-100 py-4 text-sm leading-relaxed text-slate-700">{{ ticket.itemsText }}</p>
 
         <div class="flex items-center justify-between">
           <span class="inline-flex items-center gap-1.5 text-xs font-medium" :class="ticket.elapsed >= 15 ? 'text-rose-600' : 'text-slate-500'">
@@ -87,5 +87,10 @@ function advance(ticket) {
         </div>
       </article>
     </section>
+    <p v-if="loading" class="py-6 text-center text-sm text-slate-500">Loading kitchen orders...</p>
+    <p v-else-if="error" class="py-6 text-center text-sm text-rose-600">{{ error }}</p>
+    <p v-else-if="!visible.length" class="py-6 text-center text-sm text-slate-500">No active kitchen orders.</p>
   </WaiterLayout>
 </template>
+
+

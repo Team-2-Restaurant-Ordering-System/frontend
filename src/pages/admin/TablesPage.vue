@@ -1,5 +1,5 @@
-<script setup>
-import { computed, ref } from 'vue'
+﻿<script setup>
+import { computed, onMounted, ref } from 'vue'
 import AdminLayout from '../../layouts/AdminLayout.vue'
 import SessionDetailsDrawer from '../../components/ui/SessionDetailsDrawer.vue'
 import {
@@ -20,7 +20,6 @@ import {
   X
 } from '@lucide/vue'
 import {
-  SERVERS,
   TABLE_SHAPES,
   TABLE_STATUSES,
   ZONES,
@@ -36,8 +35,12 @@ const {
   updateTable,
   deleteTable,
   updateTableStatus,
-  startSession
+  startSession,
+  refresh,
+  loading,
+  error
 } = useTablesAndSessions()
+onMounted(() => refresh().catch(() => {}))
 
 const search = ref('')
 const zoneFilter = ref('All Zones')
@@ -67,7 +70,6 @@ const seatTargetTable = ref(null)
 const seatForm = ref({
   guestName: '',
   guests: 2,
-  server: SERVERS[0],
   notes: ''
 })
 
@@ -155,7 +157,7 @@ function openEditModal(table) {
   tableModalOpen.value = true
 }
 
-function saveTable() {
+async function saveTable() {
   const code = tableForm.value.code.trim().toUpperCase()
   if (!code) {
     formError.value = 'Table code is required (e.g. T-09).'
@@ -174,10 +176,10 @@ function saveTable() {
   }
 
   if (editingTableId.value) {
-    updateTable(editingTableId.value, tableForm.value)
+    try { await updateTable(editingTableId.value, tableForm.value) } catch (err) { formError.value = err.message; return }
     showToast(`Updated table ${code}`)
   } else {
-    addTable(tableForm.value)
+    try { await addTable(tableForm.value) } catch (err) { formError.value = err.message; return }
     showToast(`Added table ${code}`)
   }
   tableModalOpen.value = false
@@ -187,30 +189,31 @@ function confirmDelete(table) {
   deleteTarget.value = table
 }
 
-function executeDelete() {
+async function executeDelete() {
   if (!deleteTarget.value) return
   const code = deleteTarget.value.code
-  deleteTable(deleteTarget.value.id)
+  try { await deleteTable(deleteTarget.value.id) } catch (err) { showToast(err.message); return }
   deleteTarget.value = null
   showToast(`Deleted table ${code}`)
 }
 
 function openSeatModal(table) {
+  formError.value = ''
   seatTargetTable.value = table
   seatForm.value = {
     guestName: '',
     guests: Math.min(table.capacity, 2),
-    server: SERVERS[0],
     notes: ''
   }
 }
 
-function submitSeatGuests() {
+async function submitSeatGuests() {
   if (!seatTargetTable.value) return
-  const session = startSession({
+  let session
+  try { session = await startSession({
     tableId: seatTargetTable.value.id,
     ...seatForm.value
-  })
+  }) } catch (err) { formError.value = err.message; return }
   const code = seatTargetTable.value.code
   seatTargetTable.value = null
   if (session) {
@@ -218,8 +221,8 @@ function submitSeatGuests() {
   }
 }
 
-function handleStatusChange(table, newStatus) {
-  updateTableStatus(table.id, newStatus)
+async function handleStatusChange(table, newStatus) {
+  try { await updateTableStatus(table.id, newStatus) } catch (err) { showToast(err.message); return }
   showToast(`${table.code} marked as ${newStatus}`)
 }
 
@@ -230,6 +233,8 @@ function sessionTotal(session) {
 
 <template>
   <AdminLayout>
+    <p v-if="loading" class="mb-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600">Loading restaurant tablesâ€¦</p>
+    <p v-else-if="error" class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
     <!-- Toast Notification -->
     <Transition
       enter-active-class="transition duration-200 ease-out"
@@ -253,7 +258,7 @@ function sessionTotal(session) {
       <div>
         <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
           <span>Floor Operations</span>
-          <span>·</span>
+          <span>Â·</span>
           <span class="font-semibold text-emerald-700">{{ tableStats.totalSeats }} Total Seats</span>
         </div>
         <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
@@ -491,7 +496,7 @@ function sessionTotal(session) {
             </button>
 
             <button
-              v-else-if="table.status === 'Available' || table.status === 'Reserved'"
+              v-else-if="table.status === 'Available'"
               type="button"
               class="btn-3d-primary !px-3 !py-1.5"
               @click="openSeatModal(table)"
@@ -513,7 +518,7 @@ function sessionTotal(session) {
           <!-- Quick Status + Edit/Delete -->
           <div class="flex items-center gap-1">
             <select
-              v-if="table.status === 'Available' || table.status === 'Reserved'"
+              v-if="table.status === 'Available'"
               :value="table.status"
               aria-label="Change table status"
               class="rounded-lg border border-slate-200 bg-white px-2 py-1.5 text-[11px] font-medium text-slate-600 focus:border-emerald-600 focus:outline-none"
@@ -572,7 +577,7 @@ function sessionTotal(session) {
               </td>
               <td class="px-4 py-3.5 text-slate-600">{{ table.zone }}</td>
               <td class="px-4 py-3.5 text-slate-600">
-                {{ table.capacity }} seats · {{ table.shape }}
+                {{ table.capacity }} seats Â· {{ table.shape }}
               </td>
               <td class="px-4 py-3.5">
                 <select
@@ -591,18 +596,18 @@ function sessionTotal(session) {
                     class="font-semibold text-emerald-700 hover:underline"
                     @click="activeDrawerSessionId = getSessionForTable(table.id).id"
                   >
-                    {{ getSessionForTable(table.id).id }} · ${{ sessionTotal(getSessionForTable(table.id)) }}
+                    {{ getSessionForTable(table.id).id }} Â· ${{ sessionTotal(getSessionForTable(table.id)) }}
                   </button>
                   <div class="text-[11px] text-slate-400">
-                    {{ getSessionForTable(table.id).guests }} guests · {{ getSessionForTable(table.id).elapsedMinutes }}m
+                    {{ getSessionForTable(table.id).guests }} guests Â· {{ getSessionForTable(table.id).elapsedMinutes }}m
                   </div>
                 </template>
-                <span v-else class="text-slate-400">—</span>
+                <span v-else class="text-slate-400">â€”</span>
               </td>
               <td class="px-5 py-3.5">
                 <div class="flex items-center justify-end gap-1.5">
                   <button
-                    v-if="!getSessionForTable(table.id) && (table.status === 'Available' || table.status === 'Reserved')"
+                    v-if="!getSessionForTable(table.id) && table.status === 'Available'"
                     type="button"
                     class="rounded-md bg-emerald-800 px-2.5 py-1 text-[11px] font-semibold text-white hover:bg-emerald-900"
                     @click="openSeatModal(table)"
@@ -799,7 +804,7 @@ function sessionTotal(session) {
               Seat Guests at {{ seatTargetTable.code }}
             </h2>
             <p class="text-xs text-slate-500">
-              {{ seatTargetTable.name }} · {{ seatTargetTable.zone }} (Max {{ seatTargetTable.capacity }} seats)
+              {{ seatTargetTable.name }} Â· {{ seatTargetTable.zone }} (Max {{ seatTargetTable.capacity }} seats)
             </p>
           </div>
           <button
@@ -812,6 +817,7 @@ function sessionTotal(session) {
         </div>
 
         <form class="space-y-4 p-6" @submit.prevent="submitSeatGuests">
+          <p v-if="formError" role="alert" class="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">{{ formError }}</p>
           <div class="grid grid-cols-2 gap-3">
             <div>
               <label class="mb-1 block text-xs font-semibold text-slate-700">Guest / Party Name</label>
@@ -828,20 +834,10 @@ function sessionTotal(session) {
                 v-model.number="seatForm.guests"
                 type="number"
                 min="1"
-                :max="seatTargetTable.capacity + 2"
+                :max="seatTargetTable.capacity"
                 class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
               />
             </div>
-          </div>
-
-          <div>
-            <label class="mb-1 block text-xs font-semibold text-slate-700">Assigned Server</label>
-            <select
-              v-model="seatForm.server"
-              class="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm focus:border-emerald-600 focus:outline-none"
-            >
-              <option v-for="srv in SERVERS" :key="srv" :value="srv">{{ srv }}</option>
-            </select>
           </div>
 
           <div>
@@ -880,8 +876,8 @@ function sessionTotal(session) {
       :is-history="false"
       @close="activeDrawerSessionId = null"
       @updated="showToast($event)"
-      @settled="(s) => { activeDrawerSessionId = null; showToast(`Settled ${s.id} ($${s.total.toFixed(2)})`) }"
-      @cancelled="(s) => { activeDrawerSessionId = null; showToast(`Cancelled ${s.id}`) }"
+      @closed="(s) => { activeDrawerSessionId = null; showToast(`Closed session ${s.id}`) }"
     />
   </AdminLayout>
 </template>
+

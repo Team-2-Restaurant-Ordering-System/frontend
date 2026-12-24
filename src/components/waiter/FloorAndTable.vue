@@ -1,10 +1,9 @@
 ﻿<script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Check, CircleAlert, Plus, Printer, Search, X } from '@lucide/vue'
 import WaiterLayout from './WaiterLayout.vue'
 import { useMenuStore } from '../../composables/useMenuStore'
 import {
-  SERVERS,
   ZONES,
   useTablesAndSessions,
 } from '../../composables/useTablesAndSessions'
@@ -15,11 +14,14 @@ const props = defineProps({
 
 const emit = defineEmits(['add-menu-item', 'view-order', 'split-bill'])
 
-const { tables, activeSessions, tableStats, sessionStats, getSessionForTable, startSession, settleSession, updateSessionStatus } = useTablesAndSessions()
+const { tables, activeSessions, tableStats, sessionStats, getSessionForTable, startSession, closeSession, advanceOrder, refresh, error, loading } = useTablesAndSessions()
+onMounted(() => refresh().then(() => {
+  if (!tables.value.some((table) => String(table.id) === String(selectedTableId.value))) selectedTableId.value = tables.value[0]?.id || ''
+}).catch(() => {}))
 const menuStore = useMenuStore()
 const activeZone = ref('All Tables')
 const searchQuery = ref('')
-const selectedTableId = ref('tbl-2')
+const selectedTableId = ref('')
 const sessionDialogOpen = ref(false)
 const menuDialogOpen = ref(false)
 const sessionTableId = ref('')
@@ -37,6 +39,7 @@ const zoneTabs = [
 const selectedTable = computed(() => tables.value.find((table) => table.id === selectedTableId.value) || null)
 const firstAvailableTable = computed(() => tables.value.find((table) => table.status === 'Available') || null)
 const selectedSession = computed(() => selectedTable.value ? getSessionForTable(selectedTable.value.id) : null)
+const readyOrder = computed(() => selectedSession.value?.orders.find((order) => order.status === 'Ready') || null)
 const billRequestedCount = computed(() => activeSessions.value.filter((session) => session.status === 'Bill Requested').length)
 const attentionCount = computed(() => tables.value.filter((table) => ['Cleaning', 'Out of Service'].includes(table.status)).length)
 const averageTurnTime = computed(() => `${sessionStats.value.avgDuration}m`)
@@ -72,13 +75,13 @@ function openSessionDialog(tableId) {
   sessionDialogOpen.value = true
 }
 
-function createSession() {
-  const session = startSession({
+async function createSession() {
+  let session
+  try { session = await startSession({
     tableId: sessionTableId.value,
     guestName: guestName.value,
     guests: guestCount.value,
-    server: SERVERS[0],
-  })
+  }) } catch (err) { sessionError.value = err.message; return }
   if (!session) {
     sessionError.value = 'This table is no longer available.'
     return
@@ -87,13 +90,15 @@ function createSession() {
   sessionDialogOpen.value = false
 }
 
-function settleSelectedSession() {
+async function settleSelectedSession() {
   if (!selectedSession.value) return
-  settleSession(selectedSession.value.id)
+  try { await closeSession(selectedSession.value.id) } catch (err) { sessionError.value = err.message }
 }
 
-function acknowledgePickup() {
-  if (selectedSession.value) updateSessionStatus(selectedSession.value.id, 'Served')
+async function acknowledgePickup() {
+  if (!readyOrder.value) return
+  try { await advanceOrder(readyOrder.value, 'completed') }
+  catch (err) { sessionError.value = err.message }
 }
 
 function sendMenuItem(item) {
@@ -128,6 +133,9 @@ function formatElapsed(minutes) {
 
 <template>
   <WaiterLayout section="Operations" title="Floor & Tables">
+    <p v-if="loading" class="mb-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600">Loading tables and sessions…</p>
+    <p v-else-if="error" role="alert" class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
+    <p v-if="sessionError && !sessionDialogOpen" role="alert" class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ sessionError }}</p>
     <div class="mb-5 flex flex-col gap-3 rounded-2xl border border-slate-200/80 bg-white p-4 shadow-sm sm:flex-row sm:items-center sm:justify-between">
       <div class="flex flex-wrap gap-2" role="tablist" aria-label="Filter tables by floor">
         <button
@@ -313,7 +321,7 @@ function formatElapsed(minutes) {
               <button type="button" class="btn-3d-primary rounded-xl px-3 py-2 text-xs font-semibold text-white" @click="settleSelectedSession">Settle Bill</button>
               <button type="button" class="btn-3d-secondary rounded-xl px-3 py-2 text-xs font-semibold text-slate-700" @click="emit('split-bill', selectedSession)">Split</button>
             </div>
-            <button v-else-if="selectedSession.status === 'In Kitchen'" type="button" class="btn-3d-danger mt-2.5 w-full rounded-xl px-3 py-2 text-xs font-semibold text-white" @click="acknowledgePickup">
+            <button v-else-if="readyOrder" type="button" class="btn-3d-danger mt-2.5 w-full rounded-xl px-3 py-2 text-xs font-semibold text-white" @click="acknowledgePickup">
               <Check :size="13" class="mr-1 inline" /> Acknowledge Pickup
             </button>
           </template>
@@ -397,3 +405,4 @@ function formatElapsed(minutes) {
     </div>
   </WaiterLayout>
 </template>
+

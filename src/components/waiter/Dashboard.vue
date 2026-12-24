@@ -1,11 +1,12 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import { Armchair, CircleAlert, ReceiptText, TrendingUp, Users } from '@lucide/vue'
 import WaiterLayout from './WaiterLayout.vue'
 import { useTablesAndSessions } from '../../composables/useTablesAndSessions'
 import { useAuth } from '../../composables/useAuth'
 
-const { tables, activeSessions, tableStats, sessionStats } = useTablesAndSessions()
+const { tables, activeSessions, tableStats, sessionStats, refresh, loading, error } = useTablesAndSessions()
+onMounted(() => refresh().catch(() => {}))
 const { user } = useAuth()
 
 const attentionTables = computed(() =>
@@ -25,6 +26,8 @@ function formatCurrency(amount) {
 
 <template>
   <WaiterLayout section="Operations" title="Dashboard">
+    <p v-if="loading" class="mb-4 rounded-xl bg-slate-100 px-4 py-3 text-sm text-slate-600">Loading floor data…</p>
+    <p v-else-if="error" role="alert" class="mb-4 rounded-xl bg-rose-50 px-4 py-3 text-sm text-rose-700">{{ error }}</p>
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
         <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Shift 2 • Lunch Service</p>

@@ -1,21 +1,19 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import WaiterLayout from './WaiterLayout.vue'
 import { Search } from '@lucide/vue'
+import { useTablesAndSessions } from '../../composables/useTablesAndSessions'
 
 const search = ref('')
 const filter = ref('All')
-const orders = ref([
-  { id: '#ORD-1094', table: 'T-02', party: 'Carter Party', items: 4, status: 'Ready', time: '12:42 PM', total: 142 },
-  { id: '#ORD-1093', table: 'P-01', party: 'Noah Williams', items: 3, status: 'In Progress', time: '12:39 PM', total: 84.5 },
-  { id: '#ORD-1092', table: 'T-04', party: 'Walk-in Party', items: 2, status: 'In Kitchen', time: '12:35 PM', total: 68 },
-  { id: '#ORD-1091', table: 'BAR-03', party: 'Emma Johnson', items: 5, status: 'Pending', time: '12:21 PM', total: 119 },
-])
+const { orders, activeSessions, refresh, loading, error } = useTablesAndSessions()
+onMounted(() => refresh().catch(() => {}))
 
 const visible = computed(() => orders.value.filter((order) => {
   const matchesFilter = filter.value === 'All' || order.status === filter.value
   const query = search.value.toLowerCase()
-  const matchesSearch = !query || [order.id, order.table, order.party, order.status].some((value) => value.toLowerCase().includes(query))
+  const session = activeSessions.value.find((item) => String(item.id) === String(order.sessionId))
+  const matchesSearch = !query || [order.id, order.table, order.party, order.status, session?.guestName].some((value) => String(value || '').toLowerCase().includes(query))
   return matchesFilter && matchesSearch
 }))
 
@@ -76,20 +74,22 @@ const statusClass = (status) => ({
             <tr v-for="order in visible" :key="order.id" class="transition hover:bg-slate-50/80">
               <td class="px-5 py-3.5 text-sm font-bold text-emerald-800">{{ order.id }}</td>
               <td class="px-4 py-3.5">
-                <p class="text-sm font-semibold text-slate-900">{{ order.table }}</p>
-                <p class="mt-0.5 text-xs text-slate-500">{{ order.party }}</p>
+                <p class="text-sm font-semibold text-slate-900">{{ activeSessions.find((session) => String(session.id) === String(order.sessionId))?.tableCode || order.table || '—' }}</p>
+                <p class="mt-0.5 text-xs text-slate-500">{{ activeSessions.find((session) => String(session.id) === String(order.sessionId))?.guestName || order.party || '—' }}</p>
               </td>
-              <td class="px-4 py-3.5 text-xs font-medium text-slate-600">{{ order.items }} items</td>
+              <td class="px-4 py-3.5 text-xs font-medium text-slate-600">{{ order.items.reduce((sum, item) => sum + item.qty, 0) }} items</td>
               <td class="px-4 py-3.5 text-xs text-slate-600">{{ order.time }}</td>
               <td class="px-4 py-3.5">
                 <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold" :class="statusClass(order.status)">{{ order.status }}</span>
               </td>
-              <td class="px-5 py-3.5 text-right text-sm font-bold text-slate-900">${{ order.total.toFixed(2) }}</td>
+              <td class="px-5 py-3.5 text-right text-sm font-bold text-slate-900">${{ Number(order.total || 0).toFixed(2) }}</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p v-if="!visible.length" class="py-12 text-center text-sm text-slate-500">No orders match this view.</p>
+      <p v-if="loading" class="py-6 text-center text-sm text-slate-500">Loading orders…</p>
+      <p v-else-if="error" class="py-6 text-center text-sm text-rose-600">{{ error }}</p>
+      <p v-else-if="!visible.length" class="py-12 text-center text-sm text-slate-500">No orders match this view.</p>
     </section>
   </WaiterLayout>
 </template>
