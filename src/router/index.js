@@ -104,6 +104,11 @@ const routes = [
     component: () => import('../pages/admin/SettingsPage.vue')
   },
   {
+  path: '/admin/orders/:orderId/edit',
+  name: 'AdminOrderEdit',
+  component: () => import('../pages/admin/orders/EditOrder.vue')
+  },
+  {
     path: '/preview',
     name: 'Preview',
     component: () => import('../pages/preview/PreviewPage.vue')

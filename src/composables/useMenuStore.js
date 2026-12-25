@@ -1,62 +1,150 @@
-import { reactive, watch } from 'vue';
-import { loadJSON, saveJSON, uid } from '../utils/storage';
 
-const KEY = 'ros.menu.v1';
+import { reactive, watch } from 'vue'
+import { loadJSON, saveJSON, uid } from '../utils/storage'
+import {
+  fetchAvailableMenuItems,
+  fetchCategories,
+} from '../services/restaurantService.js'
 
-const SEED = {
-  categories: [
-    { id: 'cat_starters', name: 'Starters', description: 'Small plates to begin' },
-    { id: 'cat_mains', name: 'Main Course', description: 'Signature dishes from the grill and pasta line' },
-    { id: 'cat_drinks', name: 'Drinks', description: 'Sparkling, cold and crafted' },
-    { id: 'cat_desserts', name: 'Desserts', description: 'Something sweet to finish' },
-  ],
-  items: [
-    { id: 'itm_1', categoryId: 'cat_starters', name: 'Heirloom Burrata & Peach Salad', price: 18.5, description: 'Balsamic, basil, toasted pistachio', imageUrl: '', available: true },
-    { id: 'itm_2', categoryId: 'cat_starters', name: 'Charcuterie Board', price: 24, description: 'Cured meats, pickles, sourdough', imageUrl: '', available: true },
-    { id: 'itm_3', categoryId: 'cat_mains', name: 'Handmade Truffle Tagliatelle', price: 26, description: 'Parmigiano reggiano, black truffle', imageUrl: '', available: true },
-    { id: 'itm_4', categoryId: 'cat_mains', name: 'Pan-Seared Halibut', price: 38, description: 'Lemon beurre blanc, seasonal greens', imageUrl: '', available: true },
-    { id: 'itm_5', categoryId: 'cat_mains', name: 'Ribeye Steak', price: 66, description: '12oz, bone marrow butter', imageUrl: '', available: true },
-    { id: 'itm_6', categoryId: 'cat_mains', name: 'Wagyu Burger', price: 32, description: 'Brioche bun, aged cheddar', imageUrl: '', available: true },
-    { id: 'itm_7', categoryId: 'cat_drinks', name: 'Smoked Old Fashioned', price: 15, description: '', imageUrl: '', available: true },
-    { id: 'itm_8', categoryId: 'cat_drinks', name: 'Sparkling San Pellegrino (750ml)', price: 6.5, description: 'Served with fresh lime', imageUrl: '', available: true },
-    { id: 'itm_9', categoryId: 'cat_desserts', name: 'Tiramisu', price: 11, description: 'Espresso-soaked, mascarpone cream', imageUrl: '', available: false },
-  ],
-};
+const KEY = 'ros.menu.v1'
 
-// Module-level state => shared by every component that calls useMenuStore().
-const state = reactive(loadJSON(KEY, SEED));
-watch(state, (v) => saveJSON(KEY, v), { deep: true });
+const state = reactive(
+  loadJSON(KEY, {
+    categories: [],
+    items: [],
+  })
+)
+
+const loading = reactive({ value: false })
+const error = reactive({ value: '' })
+
+watch(state, (value) => saveJSON(KEY, value), { deep: true })
+
+let loadingPromise = null
+
+function normalizeCategories(data = []) {
+  return data
+    .filter((category) => category.status === 'active')
+    .map((category) => ({
+      id: String(category.id),
+      name: category.name,
+      description: category.description || '',
+      image: category.image || '',
+    }))
+}
+
+function normalizeMenuItems(data = []) {
+  return data
+    .filter((item) => item.status === 'available')
+    .map((item) => ({
+      id: String(item.id),
+      categoryId: String(item.category_id),
+      name: item.name,
+      price: Number(item.price),
+      description: item.description || '',
+      imageUrl: item.image || '',
+      available: true,
+      itemType: item.item_type || 'food',
+    }))
+}
 
 export function useMenuStore() {
   return {
-    state, // state.categories, state.items
+    state,
+    loading,
+    error,
+
+    async loadMenu() {
+      if (loadingPromise) return loadingPromise
+
+      loading.value = true
+      error.value = ''
+
+      loadingPromise = (async () => {
+        try {
+          const [menuResponse, categoryResponse] = await Promise.all([
+            fetchAvailableMenuItems(),
+            fetchCategories(),
+          ])
+
+          if (!menuResponse.success || !categoryResponse.success) {
+            throw new Error('Failed to load menu data from server.')
+          }
+
+          state.items = normalizeMenuItems(menuResponse.data || [])
+          state.categories = normalizeCategories(categoryResponse.data || [])
+
+          return true
+        } catch (err) {
+          error.value = err.message || 'Unable to load menu data.'
+          console.error('Menu API Error:', err)
+          return false
+        } finally {
+          loading.value = false
+          loadingPromise = null
+        }
+      })()
+
+      return loadingPromise
+    },
 
     addCategory({ name, description }) {
-      state.categories.push({ id: uid('cat'), name: name.trim(), description: (description || '').trim() });
+      state.categories.push({
+        id: uid('cat'),
+        name: name.trim(),
+        description: (description || '').trim(),
+      })
     },
+
     updateCategory(id, { name, description }) {
-      const c = state.categories.find((x) => x.id === id);
-      if (c) Object.assign(c, { name: name.trim(), description: (description || '').trim() });
+      const category = state.categories.find((item) => item.id === id)
+
+      if (category) {
+        Object.assign(category, {
+          name: name.trim(),
+          description: (description || '').trim(),
+        })
+      }
     },
-    // Deleting a category also removes the items inside it.
+
     deleteCategory(id) {
-      state.categories = state.categories.filter((c) => c.id !== id);
-      state.items = state.items.filter((i) => i.categoryId !== id);
+      state.categories = state.categories.filter(
+        (category) => category.id !== id
+      )
+
+      state.items = state.items.filter(
+        (item) => item.categoryId !== id
+      )
     },
 
     addItem(data) {
-      state.items.push({ ...data, id: uid('itm'), price: Number(data.price) });
+      state.items.push({
+        ...data,
+        id: uid('itm'),
+        price: Number(data.price),
+      })
     },
+
     updateItem(id, data) {
-      const i = state.items.find((x) => x.id === id);
-      if (i) Object.assign(i, data, { price: Number(data.price) });
+      const item = state.items.find((entry) => entry.id === id)
+
+      if (item) {
+        Object.assign(item, data, {
+          price: Number(data.price),
+        })
+      }
     },
+
     deleteItem(id) {
-      state.items = state.items.filter((i) => i.id !== id);
+      state.items = state.items.filter((item) => item.id !== id)
     },
+
     toggleAvailability(id) {
-      const i = state.items.find((x) => x.id === id);
-      if (i) i.available = !i.available;
+      const item = state.items.find((entry) => entry.id === id)
+
+      if (item) {
+        item.available = !item.available
+      }
     },
-  };
+  }
 }

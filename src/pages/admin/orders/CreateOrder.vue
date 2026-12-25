@@ -1,19 +1,18 @@
+
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink, useRouter } from 'vue-router'
 import AdminLayout from '../../../layouts/AdminLayout.vue'
+import { fetchMenuItems, fetchRestaurantTables, fetchDiningSessions,} from '../../../services/restaurantService.js'
+import { createOrder } from '../../../services/order.js'
 import {
   Armchair,
   ArrowLeft,
-  Bell,
   ChartNoAxesCombined,
   ChefHat,
-  ChevronDown,
   CookingPot,
-  ExternalLink,
   FileText,
   LayoutDashboard,
-  Menu,
   Minus,
   Plus,
   ReceiptText,
@@ -22,7 +21,6 @@ import {
   Users,
   UtensilsCrossed,
   WalletCards,
-  X,
 } from '@lucide/vue'
 
 const router = useRouter()
@@ -50,51 +48,139 @@ const table = ref('')
 const notes = ref('')
 const selectedItemId = ref('')
 const errorMessage = ref('')
+const loading = ref(false)
+const submitting = ref(false)
 
-const menuItems = [
-  { id: 'burger', name: 'Wagyu Burger', price: 22.5 },
-  { id: 'pasta', name: 'Truffle Tagliatelle', price: 27 },
-  { id: 'salad', name: 'Burrata Salad', price: 16.5 },
-  { id: 'halibut', name: 'Pan-Seared Halibut', price: 34 },
-  { id: 'fries', name: 'Sweet Potato Fries', price: 8.5 },
-]
+const menuItems = ref([])
+const restaurantTables = ref([])
+const diningSessions = ref([])
 
 const orderItems = ref([])
-const subtotal = computed(() => orderItems.value.reduce((sum, item) => sum + item.price * item.quantity, 0))
+
+// Only active dining sessions can be selected.
+const activeSessions = computed(() =>
+  diningSessions.value.filter((session) => session.status === 'active')
+)
+
+// Load data from backend
+onMounted(async () => {
+  loading.value = true
+  errorMessage.value = ''
+
+  try {
+    const [menuResponse, tableResponse, sessionResponse] =
+      await Promise.all([
+        fetchMenuItems(),
+        fetchRestaurantTables(),
+        fetchDiningSessions(),
+      ])
+
+    menuItems.value = (menuResponse.data || [])
+      .filter((item) => item.status === 'available')
+      .map((item) => ({
+        id: item.id,
+        name: item.name,
+        price: Number(item.price),
+      }))
+
+    restaurantTables.value = tableResponse.data || []
+    diningSessions.value = sessionResponse.data || []
+
+    console.log('MENU ITEMS:', menuItems.value)
+    console.log('RESTAURANT TABLES:', restaurantTables.value)
+    console.log('DINING SESSIONS:', diningSessions.value)
+  } catch (error) {
+    console.error('LOAD ORDER DATA ERROR:', error)
+    errorMessage.value = error.message || 'Unable to load order data.'
+  } finally {
+    loading.value = false
+  }
+})
+
+const subtotal = computed(() =>
+  orderItems.value.reduce(
+    (sum, item) => sum + item.price * item.quantity,
+    0
+  )
+)
+
 const tax = computed(() => subtotal.value * 0.08)
 const total = computed(() => subtotal.value + tax.value)
 const currency = (amount) => `$${amount.toFixed(2)}`
-
 function addItem() {
-  const menuItem = menuItems.find((item) => item.id === selectedItemId.value)
+  const menuItem = menuItems.value.find(
+    (item) => item.id === selectedItemId.value
+  )
   if (!menuItem) return
+  const existingItem = orderItems.value.find(
+    (item) => item.id === menuItem.id
+  )
+  if (existingItem) {
+    existingItem.quantity += 1
+  } else {
+    orderItems.value.push({
+      ...menuItem,
+      quantity: 1,
+    })
+  }
 
-  const existingItem = orderItems.value.find((item) => item.id === menuItem.id)
-  if (existingItem) existingItem.quantity += 1
-  else orderItems.value.push({ ...menuItem, quantity: 1 })
   selectedItemId.value = ''
   errorMessage.value = ''
 }
 
 function changeQuantity(item, amount) {
   item.quantity += amount
-  if (item.quantity <= 0) orderItems.value = orderItems.value.filter((entry) => entry.id !== item.id)
+
+  if (item.quantity <= 0) {
+    orderItems.value = orderItems.value.filter(
+      (entry) => entry.id !== item.id
+    )
+  }
 }
 
-function submitOrder() {
-  if (!customer.value.trim() || !table.value) {
-    errorMessage.value = 'Enter a customer name and select a table.'
+async function submitOrder() {
+  errorMessage.value = ''
+
+  if (!table.value) {
+    errorMessage.value = 'Please select an active dining session.'
     return
   }
+
   if (orderItems.value.length === 0) {
     errorMessage.value = 'Add at least one item to the order.'
     return
   }
 
-  const newOrderId = `ORD-${Date.now().toString().slice(-4)}`
-  router.push(`/admin/orders/${newOrderId}`)
+  submitting.value = true
+
+  try {
+    const payload = {
+      session_id: Number(table.value),
+      order_type: 'dine_in',
+      note: notes.value.trim() || null,
+    }
+
+    console.log('CREATE ORDER PAYLOAD:', payload)
+
+    const response = await createOrder(payload)
+    const createdOrder = response.data
+
+    console.log('ORDER CREATED:', response)
+
+    if (!createdOrder?.id) {
+      throw new Error('Order created, but the response does not contain an order ID.')
+    }
+
+    router.push(`/admin/orders/${createdOrder.id}`)
+  } catch (error) {
+    console.error('CREATE ORDER ERROR:', error)
+    errorMessage.value = error.message || 'Failed to create order.'
+  } finally {
+    submitting.value = false
+  }
 }
 </script>
+
 
 <template>
   <AdminLayout>
@@ -120,9 +206,8 @@ function submitOrder() {
                 <label class="text-sm font-medium text-slate-700">
                   Table
                   <select v-model="table" class="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2.5 font-normal outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100">
-                    <option value="" disabled>Select a table</option>
-                    <option>T-02 Main</option><option>T-04 Main</option><option>T-06 Main</option><option>T-08 Main</option>
-                    <option>P-01 Patio</option><option>P-04 Patio</option><option>BAR-03 Lounge</option>
+                    <option value="" disabled>Select an active session</option>
+                    <option v-for="session in activeSessions":key="session.id":value="session.id">{{ session.table?.table_number || restaurantTables.find(t => t.id === session.table_id)?.table_number }} - {{ session.session_code }}</option>
                   </select>
                 </label>
               </div>
@@ -140,7 +225,6 @@ function submitOrder() {
                 </div>
                 <div class="flex gap-2">
                   <select v-model="selectedItemId" aria-label="Select menu item" class="min-w-0 flex-1 rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm outline-none focus:border-emerald-700 sm:w-56">
-                    <option value="">Select an item</option>
                     <option v-for="item in menuItems" :key="item.id" :value="item.id">{{ item.name }} · {{ currency(item.price) }}</option>
                   </select>
                   <button type="button" class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3 py-2 text-sm font-semibold text-white hover:bg-emerald-900" @click="addItem"><Plus :size="16" /> Add</button>
@@ -176,7 +260,7 @@ function submitOrder() {
             </div>
             <div class="flex justify-between py-5 text-base font-bold text-slate-900"><span>Total</span><span>{{ currency(total) }}</span></div>
             <p v-if="errorMessage" role="alert" class="mb-4 rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">{{ errorMessage }}</p>
-            <button type="submit" class="w-full rounded-lg bg-emerald-800 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-900">Create order</button>
+            <button type="submit":disabled="loading || submitting"class="w-full rounded-lg bg-emerald-800 px-4 py-3 text-sm font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50">{{ loading ? 'Loading...' : submitting ? 'Creating...' : 'Create order' }}</button>
             <RouterLink to="/admin/orders" class="mt-3 block text-center text-sm font-semibold text-slate-500 hover:text-slate-800">Cancel</RouterLink>
           </aside>
         </form>

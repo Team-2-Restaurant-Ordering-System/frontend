@@ -96,7 +96,22 @@ export function useBillingStore() {
 
     minutesSince: (iso, nowMs = Date.now()) => Math.max(0, Math.round((nowMs - new Date(iso).getTime()) / 60000)),
 
-    tableNumber: (s) => s.table.match(/\d+/)?.[0]?.padStart(2, '0') ?? s.table.slice(0, 2).toUpperCase(),
+   tableNumber: (s) => {
+  const table = s?.table
+
+  // Backend Session: table is an object
+  if (table && typeof table === 'object') {
+    return table.table_number || `Table ${s.table_id ?? table.id ?? ''}`
+  }
+
+  // Local Session: table is a string
+  if (typeof table === 'string') {
+    return table.match(/\d+/)?.[0]?.padStart(2, '0')
+      ?? table.slice(0, 2).toUpperCase()
+  }
+
+  return `Table ${s?.table_id ?? ''}`
+},
 
     /** One guest's share when splitting evenly across the guests who haven't paid yet. */
     evenAmount(s) {

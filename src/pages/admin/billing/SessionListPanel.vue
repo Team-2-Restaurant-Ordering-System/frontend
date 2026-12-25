@@ -1,45 +1,74 @@
+
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref } from 'vue'
 import { Plus, Search } from '@lucide/vue'
-import { useBillingStore } from '../../../composables/useBillingStore'
-import { useNow } from '../../../composables/useNow'
-import { formatMoney } from '../../../utils/format'
 
-const selectedId = defineModel('selectedId', { type: String, default: '' })
-const emit = defineEmits(['new'])
+const selectedId = defineModel('selectedId', {type: String, default: '',})
+const props = defineProps({ sessions: {type: Array, default: () => [], },
+  loading: {type: Boolean, default: false,},
+  error: { type: String,default: '',},})
 
-const store = useBillingStore()
-const now = useNow()
-const tab = ref('awaiting') // 'awaiting' | 'dining'
+const emit = defineEmits(['new', 'refresh'])
+const tab = ref('dining')
 const search = ref('')
+const open = computed(() => props.sessions.filter( (session) => session.status === 'active'))
+const awaitingSessions = computed(() => [])
+const diningSessions = computed(() => open.value)
 
-const open = computed(() => store.state.sessions.filter((s) => s.phase !== 'closed'))
-const count = (phase) => open.value.filter((s) => s.phase === phase).length
+const count = (phase) => phase === 'awaiting'? awaitingSessions.value.length : diningSessions.value.length
+const pendingBills = computed( () => awaitingSessions.value.length)
 
 const list = computed(() => {
   const q = search.value.trim().toLowerCase()
-  return open.value
-    .filter((s) => s.phase === tab.value)
-    .filter((s) => !q || [s.table, s.server, s.id, `${s.guests} guests`].some((v) => v.toLowerCase().includes(q)))
+
+  const source =
+    tab.value === 'awaiting'
+      ? awaitingSessions.value
+      : diningSessions.value
+
+  return source.filter((session) => {
+    const searchable = [
+      session.table?.table_number,
+      session.table?.name,
+      session.guest_name,
+      session.session_code,
+      String(session.id),
+      String(session.guest_count),
+    ]
+
+    return !q || searchable.some((value) =>
+      String(value ?? '').toLowerCase().includes(q)
+    )
+  })
 })
 
-// Follow the selection (e.g. a newly created session lives in "Active Dining").
-watch(selectedId, (id) => {
-  const s = store.getSession(id)
-  if (s && s.phase !== 'closed') tab.value = s.phase
-})
+const longWait = computed(() =>
+  awaitingSessions.value.filter((session) => {
+    const start = new Date(session.started_at).getTime()
 
-const pendingBills = computed(() => count('awaiting'))
-const longWait = computed(
-  () => open.value.filter((s) => s.phase === 'awaiting' && store.minutesSince(s.requestedAt || s.seatedAt, now.value) > 15).length,
+    return Number.isFinite(start) &&
+      Date.now() - start > 15 * 60 * 1000
+  }).length
 )
 
-const settledPct = (s) => Math.round((store.paidFor(s) / (store.totalsFor(s).total || 1)) * 100)
-const meta = (s) =>
-  s.payments.length
-    ? `Split: ${settledPct(s)}% settled`
-    : `${s.guests} guest${s.guests === 1 ? '' : 's'} • ${store.minutesSince(s.seatedAt, now.value)}m`
+const sessionGuestLabel = (session) => {
+  const guests = Number(session.guest_count || 0)
+
+  return `${guests} guest${guests === 1 ? '' : 's'}`
+}
+
+const sessionTableLabel = (session) => session.table?.table_number || `Table ${session.table_id}`
+const sessionName = (session) => session.guest_name || 'Walk-in Guest'
+const sessionElapsed = (session) => { const start = new Date(session.started_at).getTime()
+  if (!Number.isFinite(start)) return ''
+  const minutes = Math.max( 0, Math.floor((Date.now() - start) / 60000) )
+  return `${minutes}m`
+}
+const meta = (session) => `${sessionGuestLabel(session)} • ${sessionElapsed(session)}`
+
 </script>
+
+
 
 <template>
   <div class="space-y-4">
@@ -85,33 +114,39 @@ const meta = (s) =>
           type="button"
           class="flex w-full items-center gap-3 rounded-2xl border bg-white p-3 text-left shadow-sm transition hover:shadow-md"
           :class="selectedId === s.id ? 'border-2 border-emerald-800' : 'border-slate-200/80'"
-          @click="selectedId = s.id"
-        >
+          @click="selectedId = s.id" >
           <div
             class="grid size-10 shrink-0 place-items-center rounded-lg text-sm font-bold"
-            :class="selectedId === s.id ? 'bg-emerald-800 text-white' : 'bg-slate-100 text-slate-700'"
-          >
-            {{ store.tableNumber(s) }}
+            :class="selectedId === s.id ? 'bg-emerald-800 text-white' : 'bg-slate-100 text-slate-700'" >
+            <span>{{ sessionTableLabel(s) }}</span>
           </div>
           <div class="min-w-0 flex-1">
             <div class="flex items-baseline justify-between gap-2">
               <p class="truncate text-sm font-bold text-slate-900">
-                {{ s.table }} <span class="ml-1 text-[11px] font-normal text-slate-400">{{ s.server }}</span>
+               {{ sessionTableLabel(s) }}
+              <span class="ml-1 text-[11px] font-normal text-slate-400">{{ sessionName(s) }}</span>
               </p>
               <span class="shrink-0 text-sm font-bold" :class="s.payments.length ? 'text-rose-600' : 'text-slate-900'">
-                {{ formatMoney(store.balanceFor(s)) }}
+                {{ s.session_code }}
               </span>
             </div>
             <div class="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-slate-500">
-              <span>{{ meta(s) }}</span>
-              <span>#{{ s.id }}</span>
+             <span>{{ meta(s) }}</span>
+             <span>#{{ s.id }}</span>
             </div>
           </div>
         </button>
       </li>
-      <li v-if="list.length === 0" class="rounded-2xl border border-dashed border-slate-300 bg-white py-8 text-center text-xs text-slate-400">
-        No sessions here.
-      </li>
+
+    <li v-if="list.length === 0">
+     <div class="rounded-2xl border border-dashed border-slate-300 bg-white py-8 text-center text-xs text-slate-400">
+        <p v-if="loading">Loading sessions...</p>
+        <p v-else-if="error">{{ error }}</p>
+        <p v-else>No sessions here.</p>
+        <button type="button"class="mt-3 rounded-lg bg-emerald-800 px-3 py-2 text-white" @click="emit('refresh')">Refresh</button>
+       </div>
+    </li>
+
     </ul>
 
     <div class="rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4">

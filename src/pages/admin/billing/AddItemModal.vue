@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { Plus, Search } from '@lucide/vue'
 import ModalDialog from '../../../components/admin/ModalDialog.vue'
 import { useMenuStore } from '../../../composables/useMenuStore'
@@ -14,6 +14,18 @@ const menu = useMenuStore()
 const billing = useBillingStore()
 const search = ref('')
 const category = ref('all')
+
+// Load menu items and categories from backend
+onMounted(async () => {
+  const success = await menu.loadMenu()
+
+  if (success) {
+    console.log('Menu loaded:', menu.state.items)
+    console.log('Categories loaded:', menu.state.categories)
+  } else {
+    console.error('Failed to load menu:', menu.error.value)
+  }
+})
 
 const items = computed(() => {
   const q = search.value.trim().toLowerCase()
