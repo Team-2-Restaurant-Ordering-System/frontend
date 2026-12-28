@@ -48,7 +48,7 @@ const {
 const { profile, profileChanged, saveProfile } = useProfile((savedProfile) => {
   addAuditEvent({ actor: savedProfile.name, action: 'Updated admin profile', target: savedProfile.email, category: 'Profile' })
 })
-const { staff, search, statusFilter, filteredStaff, activeStaffCount, addStaff, updateStaff, deleteStaff, toggleStaffStatus } = useStaff()
+const { staff, search, statusFilter, filteredStaff, activeStaffCount, addStaff, updateStaff, deleteStaff, toggleStaffStatus, loading, error } = useStaff()
 const { roles, permissionNames, togglePermission } = useRoles((role, permission, granted) => {
   addAuditEvent({
     actor: profile.value.name,
@@ -61,14 +61,16 @@ const { reports, exportReport } = useReports((period) => {
   addAuditEvent({ actor: profile.value.name, action: 'Exported a staff report', target: period, category: 'Reports' })
 })
 
+const staffRoleOptions = ['waiter', 'kitchen', 'cashier', 'bar'].map((name) => ({ name }))
 const showAddForm = ref(false)
 const formError = ref('')
-const staffForm = ref({ name: '', email: '', role: 'Server', department: 'Floor' })
+const staffForm = ref({ name: '', email: '', password: '', role: 'waiter', department: 'Floor' })
 const showEditForm = ref(false)
 const editFormError = ref('')
 const editingMemberId = ref(null)
-const editForm = ref({ name: '', email: '', role: 'Server', department: 'Floor', status: 'Active' })
+const editForm = ref({ name: '', email: '', role: 'waiter', department: 'Floor', status: 'Active' })
 const confirmDialog = ref(null)
+const saving = ref(false)
 
 watch(() => route.query.tab, (tab) => {
   activeTab.value = validTabs.includes(tab) ? tab : 'staff'
@@ -79,8 +81,11 @@ function selectTab(tab) {
   router.push({ path: '/admin/staff', query: { tab } })
 }
 
-function submitNewStaff() {
-  const result = addStaff(staffForm.value)
+async function submitNewStaff() {
+  if (saving.value) return
+  saving.value = true
+  const result = await addStaff(staffForm.value)
+  saving.value = false
   if (result.error) {
     formError.value = result.error
     return
@@ -88,7 +93,7 @@ function submitNewStaff() {
   const member = result.member
   addAuditEvent({ actor: profile.value.name, action: 'Added a staff member', target: member.name, category: 'Staff' })
   addNotification({ title: 'Staff member added', body: `${member.name} was added to the team.`, kind: 'Staff' })
-  staffForm.value = { name: '', email: '', role: 'Server', department: 'Floor' }
+  staffForm.value = { name: '', email: '', password: '', role: 'waiter', department: 'Floor' }
   formError.value = ''
   showAddForm.value = false
 }
@@ -112,8 +117,11 @@ function closeEditForm() {
   editFormError.value = ''
 }
 
-function saveEditedStaff() {
-  const result = updateStaff(editingMemberId.value, editForm.value)
+async function saveEditedStaff() {
+  if (saving.value) return
+  saving.value = true
+  const result = await updateStaff(editingMemberId.value, editForm.value)
+  saving.value = false
   if (result.error) {
     editFormError.value = result.error
     return
@@ -138,8 +146,8 @@ function requestDeleteStaff(member) {
     message: `Delete ${member.name}'s staff account? This action cannot be undone.`,
     confirmLabel: 'Delete staff',
     tone: 'rose',
-    action: () => {
-      deleteStaff(member.id)
+    action: async () => {
+      if (!(await deleteStaff(member.id))) return
       addAuditEvent({ actor: profile.value.name, action: 'Deleted a staff member', target: member.name, category: 'Staff' })
       addNotification({ title: 'Staff member deleted', body: `${member.name} was removed from the team.`, kind: 'Staff' })
     },
@@ -153,8 +161,9 @@ function requestStatusChange(member) {
     message: `${nextStatus === 'Active' ? 'Restore' : 'Remove'} access for ${member.name}?`,
     confirmLabel: nextStatus === 'Active' ? 'Activate' : 'Deactivate',
     tone: nextStatus === 'Active' ? 'emerald' : 'amber',
-    action: () => {
-      const status = toggleStaffStatus(member)
+    action: async () => {
+      const status = await toggleStaffStatus(member)
+      if (!status) return
       addAuditEvent({ actor: profile.value.name, action: `${status === 'Active' ? 'Activated' : 'Deactivated'} a staff account`, target: member.name, category: 'Staff' })
     },
   })
@@ -192,6 +201,9 @@ function downloadReport(period) {
       </div>
     </section>
 
+    <p v-if="error" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{{ error }}</p>
+    <p v-if="loading || saving" class="mb-4 text-sm text-slate-500">Please wait...</p>
+
     <StaffTab
       v-if="activeTab === 'staff'"
       :staff="filteredStaff"
@@ -219,7 +231,7 @@ function downloadReport(period) {
     <NotificationsTab v-else-if="activeTab === 'notifications'" :notifications="notifications" :unread-count="unreadCount" @mark-all-read="markAllRead" @mark-read="markRead" />
     <ProfileTab v-else :profile="profile" :changed="profileChanged" @update:profile="profile = $event" @save="saveProfile" />
 
-    <EditStaffModal v-if="showEditForm" v-model="editForm" :roles="roles" :error="editFormError" @save="saveEditedStaff" @close="closeEditForm" />
+    <EditStaffModal v-if="showEditForm" v-model="editForm" :roles="staffRoleOptions" :error="editFormError" @save="saveEditedStaff" @close="closeEditForm" />
     <ConfirmDialog v-if="confirmDialog" :dialog="confirmDialog" @confirm="runConfirmedAction" @cancel="confirmDialog = null" />
 
     <footer class="mt-8 flex items-center justify-between border-t border-slate-200 pt-4 text-[10px] text-slate-400"><span>Staff & Administration · RestaurantOS</span><span>Changes are recorded in the audit log</span></footer>

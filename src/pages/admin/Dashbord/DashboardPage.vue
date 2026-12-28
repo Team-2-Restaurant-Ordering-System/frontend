@@ -4,6 +4,7 @@ import DateButton from "./Date.vue";
 import ExportButton from "./Export.vue";
 import Neworder from "./Neworder.vue";
 import AdminLayout from "../../../layouts/AdminLayout.vue";
+import { getDashboard } from "../../../services/adminApi";
 import {
   Armchair,
   BadgeDollarSign,
@@ -21,6 +22,28 @@ const search = ref("");
 const orderFilter = ref("All orders");
 const selectedDate = ref("");
 const openOrderMenu = ref(null);
+const stats = ref({});
+const pipeline = ref({});
+const orderAlert = ref(null);
+const diningZones = ref([]);
+const orders = ref([]);
+const loading = ref(true);
+const loadError = ref("");
+
+async function loadDashboard() {
+  try {
+    const data = await getDashboard();
+    stats.value = data.stats;
+    pipeline.value = data.pipeline;
+    orderAlert.value = data.alert;
+    diningZones.value = data.zones;
+    orders.value = data.orders;
+  } catch (e) {
+    loadError.value = e.message;
+  } finally {
+    loading.value = false;
+  }
+}
 
 const nextOrderStatus = {
   Pending: "In Kitchen",
@@ -28,85 +51,7 @@ const nextOrderStatus = {
   Ready: "Settled",
 };
 
-const diningZones = [
-  {
-    name: "Main Dining Room",
-    details: "12 / 14 tables",
-    occupancy: 92,
-    staff: "4 Captains",
-    turnover: "Turnover 52m",
-    color: "#166534",
-  },
-  {
-    name: "Patio & Veranda",
-    details: "4 / 6 tables",
-    occupancy: 66,
-    staff: "2 Captains",
-    turnover: "Turnover 41m",
-    color: "#ea580c",
-  },
-  {
-    name: "Bar & High-Tops",
-    details: "2 tables free",
-    occupancy: 50,
-    staff: "2 Mixologists",
-    turnover: "Turnover 32m",
-    color: "#ca8a04",
-  },
-];
 
-const orders = ref([
-  {
-    id: "#ORD-1094",
-    table: "T-02 Main",
-    party: "4 guests",
-    items: "Pan-Seared Halibut x2, Ribeye Steak x1",
-    elapsed: "18m",
-    minutes: 18,
-    status: "Ready",
-    total: "$142.00",
-  },
-  {
-    id: "#ORD-1092",
-    table: "T-04 Main",
-    party: "2 guests",
-    items: "Truffle Tagliatelle x2, Burrata Salad",
-    elapsed: "12m",
-    minutes: 12,
-    status: "In Kitchen",
-    total: "$68.00",
-  },
-  {
-    id: "#ORD-1095",
-    table: "P-01 Patio",
-    party: "3 guests",
-    items: "Wagyu Burger x2, Sweet Potato Fries",
-    elapsed: "3m",
-    minutes: 3,
-    status: "Pending",
-    total: "$84.50",
-  },
-  {
-    id: "#ORD-1090",
-    table: "BAR-03 Lounge",
-    party: "2 guests",
-    items: "Smoked Old Fashioned x2, Charcuterie",
-    elapsed: "9m",
-    minutes: 9,
-    status: "In Kitchen",
-    total: "$54.00",
-  },
-  {
-    id: "#ORD-1088",
-    table: "T-08 Main",
-    party: "6 guests",
-    items: "Chef Tasting Course x6",
-    elapsed: "54m",
-    minutes: 54,
-    status: "Settled",
-    total: "$590.00",
-  },
-]);
 
 const visibleOrders = computed(() => {
   const query = search.value.trim().toLowerCase();
@@ -167,6 +112,7 @@ function advanceOrderStatus(order) {
 }
 
 onMounted(() => {
+  loadDashboard();
   document.addEventListener("click", closeOrderMenu);
 });
 
@@ -215,6 +161,9 @@ function statusDotClass(status) {
           </div>
         </section>
 
+        <p v-if="loadError" class="mb-4 rounded-lg bg-rose-50 p-3 text-sm text-rose-700">{{ loadError }}</p>
+        <p v-if="loading" class="mb-4 text-sm text-slate-500">Loading dashboard...</p>
+
         <!-- KPI Statistic Cards -->
         <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Shift Statistics">
           <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
@@ -224,10 +173,9 @@ function statusDotClass(status) {
                 <ReceiptText :size="16" />
               </div>
             </div>
-            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900">148</div>
+            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900">{{ stats.totalOrders }}</div>
             <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span class="font-semibold text-emerald-600">+12% vs yesterday</span>
-              <span>4.2m avg pace</span>
+              <span>Today</span>
             </div>
           </div>
 
@@ -239,11 +187,11 @@ function statusDotClass(status) {
               </div>
             </div>
             <div class="mt-2 flex items-baseline gap-1 text-3xl font-bold tracking-tight text-slate-900">
-              18<span class="text-base font-medium text-slate-400">/24</span>
+              {{ stats.activeTables }}<span class="text-base font-medium text-slate-400">/{{ stats.totalTables }}</span>
             </div>
             <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span>85% Occupancy</span>
-              <span class="font-semibold text-slate-700">64 Covers</span>
+              <span>{{ stats.occupancy }}% Occupancy</span>
+              <span class="font-semibold text-slate-700">{{ stats.covers }} Covers</span>
             </div>
           </div>
 
@@ -254,10 +202,10 @@ function statusDotClass(status) {
                 <UtensilsCrossed :size="16" />
               </div>
             </div>
-            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900">6</div>
+            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900">{{ stats.availableTables }}</div>
             <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
               <span>Open bays</span>
-              <span class="font-semibold text-amber-700">2 Reserved</span>
+              <span class="font-semibold text-amber-700">{{ stats.reservedTables }} Reserved</span>
             </div>
           </div>
 
@@ -268,10 +216,10 @@ function statusDotClass(status) {
                 <BadgeDollarSign :size="16" />
               </div>
             </div>
-            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900">$4,820</div>
+            <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900">{{ stats.revenue }}</div>
             <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
-              <span>Avg ticket $32.50</span>
-              <span class="font-semibold text-emerald-600">+8.4% target</span>
+              <span>Today</span>
+              
             </div>
           </div>
         </section>
@@ -285,9 +233,7 @@ function statusDotClass(status) {
                 <h2 class="text-base font-bold text-slate-900">Dining Zones Occupancy</h2>
                 <p class="text-xs text-slate-500">Real-time floor seating distribution</p>
               </div>
-              <span class="text-xs text-slate-500">
-                Avg Service: <strong class="text-slate-800">48m</strong>
-              </span>
+              
             </div>
 
             <div class="space-y-4">
@@ -334,37 +280,37 @@ function statusDotClass(status) {
                 <p class="text-xs text-slate-500">Station progress overview</p>
               </div>
               <span class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-bold text-emerald-700">
-                15 Active
+                {{ pipeline.active }} Active
               </span>
             </div>
 
             <div class="grid grid-cols-2 gap-3">
               <div class="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
                 <span class="text-[11px] font-medium text-slate-500">Pending POS</span>
-                <p class="mt-1 text-2xl font-bold text-slate-900">03</p>
+                <p class="mt-1 text-2xl font-bold text-slate-900">{{ pipeline.pending }}</p>
                 <span class="text-[10px] text-slate-400">Awaiting kitchen accept</span>
               </div>
               <div class="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
                 <span class="text-[11px] font-medium text-slate-500">In Kitchen</span>
-                <p class="mt-1 text-2xl font-bold text-slate-900">08</p>
+                <p class="mt-1 text-2xl font-bold text-slate-900">{{ pipeline.inKitchen }}</p>
                 <span class="text-[10px] text-slate-400">Line & grill stations</span>
               </div>
               <div class="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
                 <span class="text-[11px] font-medium text-slate-500">Ready to Pass</span>
-                <p class="mt-1 text-2xl font-bold text-rose-600">04</p>
+                <p class="mt-1 text-2xl font-bold text-rose-600">{{ pipeline.ready }}</p>
                 <span class="text-[10px] text-slate-400">Runner alert active</span>
               </div>
               <div class="rounded-lg border border-slate-100 bg-slate-50/70 p-3">
-                <span class="text-[11px] font-medium text-slate-500">Completed Today</span>
-                <p class="mt-1 text-2xl font-bold text-slate-900">133</p>
-                <span class="text-[10px] text-slate-400">Served & cleared</span>
+                <span class="text-[11px] font-medium text-slate-500">Active Staff</span>
+                <p class="mt-1 text-2xl font-bold text-slate-900">{{ pipeline.activeStaff }}</p>
+                <span class="text-[10px] text-slate-400">Active accounts</span>
               </div>
             </div>
 
-            <div class="mt-4 flex items-center gap-2.5 rounded-lg border border-amber-200/80 bg-amber-50/60 p-3 text-xs text-amber-900">
+            <div v-if="orderAlert" class="mt-4 flex items-center gap-2.5 rounded-lg border border-amber-200/80 bg-amber-50/60 p-3 text-xs text-amber-900">
               <TriangleAlert class="size-4 shrink-0 text-amber-600" />
               <span>
-                Order <strong class="font-semibold text-amber-950">#ORD-1089</strong> running +4m on Garde Manger.
+                Order <strong class="font-semibold text-amber-950">{{ orderAlert.orderId }}</strong> {{ orderAlert.message }}
               </span>
             </div>
           </div>
