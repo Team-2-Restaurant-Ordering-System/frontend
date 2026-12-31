@@ -1,17 +1,16 @@
-import { api } from "./api.js";
+import { api, buildQuery } from "./api.js";
 
-export const fetchMenuItems = (params = {}) => {
-  const query = new URLSearchParams(
-    Object.fromEntries(Object.entries(params).filter(([, value]) => value))
-  ).toString();
-  return api.get(`/menu-items${query ? `?${query}` : ""}`);
-};
+export const fetchMenuItems = (params = {}) =>
+  api.get(`/menu-items${buildQuery(params)}`);
 
 export const createMenuItem = (payload) =>
   api.post("/menu-items", payload);
 
 export const updateMenuItem = (menuItemId, payload) =>
   api.put(`/menu-items/${menuItemId}`, payload);
+
+export const updateMenuItemAvailability = (menuItemId, status) =>
+  api.patch(`/menu-items/${menuItemId}/availability`, { status });
 
 export const deleteMenuItem = (menuItemId) =>
   api.delete(`/menu-items/${menuItemId}`);

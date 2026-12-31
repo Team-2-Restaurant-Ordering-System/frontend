@@ -1,8 +1,15 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
 import { fetchOrders } from '../../services/order.js'
+import {
+  computeElapsedMinutes,
+  extractOrdersList,
+  formatElapsedClock,
+  resolveOrderStation,
+  resolveOrderTableLabel,
+} from '../../utils/kitchenOrders.js'
 import {
   Check,
   CheckCircle2,
@@ -11,6 +18,7 @@ import {
   CircleAlert,
   Clock3,
   CookingPot,
+  RefreshCw,
   UtensilsCrossed,
 } from '@lucide/vue'
 
@@ -24,72 +32,56 @@ const stationDefinitions = [
 const orders = ref([])
 const loading = ref(true)
 const error = ref('')
-
-const elapsedMinutes = (order) => {
-  if (!order.created_at) return 0
-  return Math.max(0, Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000))
-}
-
-const stationFor = (order) => {
-  const items = order.items || []
-  const types = items.map((entry) => {
-    const menuItem = entry.menuItem || entry.menu_item || entry
-    return String(menuItem.item_type || menuItem.itemType || '').toLowerCase()
-  })
-  const names = items.map((entry) => {
-    const menuItem = entry.menuItem || entry.menu_item || entry
-    return String(menuItem.name || '').toLowerCase()
-  })
-  if (types.includes('drink') || names.some((name) => /drink|coffee|tea|juice|cocktail|wine|beer/.test(name))) {
-    return 'Dessert & Bar'
-  }
-  if (names.some((name) => /salad|burrata|cold|starter/.test(name))) return 'Garde Manger'
-  if (names.some((name) => /pasta|truffle|tagliatelle|sauté/.test(name))) return 'Sauté & Pasta'
-  return 'Hot Line / Grill'
-}
+let pollTimer = null
 
 const mapTicket = (order) => {
-  const table = order.session?.table
-  const tableName = table?.code || table?.name || table?.number || order.table || 'Unassigned'
   const itemCount = (order.items || []).reduce((count, entry) => count + (entry.quantity ?? entry.qty ?? 1), 0)
-  const elapsed = elapsedMinutes(order)
+  const elapsed = computeElapsedMinutes(order.created_at)
   return {
     id: order.order_number || order.id,
     numericId: order.id,
-    table: tableName,
-    station: stationFor(order),
+    table: resolveOrderTableLabel(order),
+    station: resolveOrderStation(order, 'detailed'),
     items: itemCount,
-    elapsed: `${String(Math.floor(elapsed / 60)).padStart(2, '0')}:${String(elapsed % 60).padStart(2, '0')}`,
+    elapsed: formatElapsedClock(elapsed),
     elapsedMinutes: elapsed,
+    apiStatus: String(order.status || 'pending').toLowerCase(),
     status: elapsed >= 15 ? 'Delayed' : 'On track',
   }
 }
 
-onMounted(async () => {
-  loading.value = true
+async function loadDashboardOrders({ silent = false } = {}) {
+  if (!silent) loading.value = true
   error.value = ''
   try {
-    const response = await fetchOrders()
-    const payload = response.data
-    const orderList = Array.isArray(payload) ? payload : payload?.data || []
-    orders.value = orderList
+    const response = await fetchOrders({ per_page: 100 })
+    orders.value = extractOrdersList(response)
   } catch (err) {
     error.value = err.message || 'Unable to load kitchen orders.'
   } finally {
     loading.value = false
   }
+}
+
+onMounted(() => {
+  loadDashboardOrders()
+  pollTimer = window.setInterval(() => loadDashboardOrders({ silent: true }), 15000)
+})
+
+onUnmounted(() => {
+  if (pollTimer) window.clearInterval(pollTimer)
 })
 
 const activeOrders = computed(() =>
-  orders.value.filter((order) => ['pending', 'preparing'].includes(order.status))
+  orders.value.filter((order) => ['pending', 'preparing'].includes(String(order.status).toLowerCase()))
 )
 
 const readyOrders = computed(() =>
-  orders.value.filter((order) => order.status === 'ready')
+  orders.value.filter((order) => String(order.status).toLowerCase() === 'ready')
 )
 
 const completedOrders = computed(() =>
-  orders.value.filter((order) => order.status === 'completed')
+  orders.value.filter((order) => String(order.status).toLowerCase() === 'completed')
 )
 
 const activeTickets = computed(() => activeOrders.value.map(mapTicket))
@@ -97,17 +89,17 @@ const activeTickets = computed(() => activeOrders.value.map(mapTicket))
 const delayedTickets = computed(() => activeTickets.value.filter((ticket) => ticket.status === 'Delayed'))
 
 const averagePrep = computed(() => {
-  if (!activeTickets.value.length) return 0
+  if (!activeTickets.value.length) return '0.0'
   const total = activeTickets.value.reduce((sum, ticket) => sum + ticket.elapsedMinutes, 0)
   return (total / activeTickets.value.length).toFixed(1)
 })
 
 const stations = computed(() => stationDefinitions.map((station) => {
   const stationTickets = activeTickets.value.filter((ticket) => ticket.station === station.name)
-  const readyCount = readyOrders.value.filter((order) => stationFor(order) === station.name).length
+  const readyCount = readyOrders.value.filter((order) => resolveOrderStation(order, 'detailed') === station.name).length
   return {
     ...station,
-    active: stationTickets.filter((ticket) => ticket.status !== 'Ready').length,
+    active: stationTickets.length,
     ready: readyCount,
     total: stationTickets.length + readyCount,
   }
@@ -124,9 +116,19 @@ const totalStationTickets = computed(() => stations.value.reduce((total, station
         <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Kitchen Dashboard</h1>
         <p class="mt-1 text-sm text-slate-500">Monitor tickets, station activity, and today’s service at a glance.</p>
       </div>
-      <RouterLink to="/kitchen" class="btn-3d-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white">
-        <ChefHat :size="15" /> Open Kitchen Display
-      </RouterLink>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          class="btn-3d-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+          :disabled="loading"
+          @click="loadDashboardOrders()"
+        >
+          <RefreshCw :size="14" :class="loading ? 'animate-spin' : ''" /> Refresh
+        </button>
+        <RouterLink to="/kitchen" class="btn-3d-primary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-white">
+          <ChefHat :size="15" /> Open Kitchen Display
+        </RouterLink>
+      </div>
     </section>
 
     <p v-if="error" role="alert" class="mb-6 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">

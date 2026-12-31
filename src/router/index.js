@@ -5,6 +5,9 @@ import HomePage from '../pages/home/HomePage.vue'
 const routes = [
   { path: '/', redirect: '/login' },
   { path: '/home', name: 'Home', component: HomePage },
+  { path: '/scan', redirect: '/home' },
+  { path: '/qr-codes', name: 'TableQrCodes', component: () => import('../pages/home/TableQrSheetPage.vue') },
+  { path: '/qr/:token', redirect: (to) => ({ path: '/home', query: { table: to.params.token } }) },
   { path: '/register', name: 'Register', component: () => import('../pages/auth/RegisterPage.vue') },
   { path: '/login', name: 'Login', component: () => import('../pages/auth/LoginPage.vue') },
   { path: '/reset-password', name: 'ResetPassword', component: () => import('../pages/auth/ResetPasswordPage.vue') },
@@ -250,17 +253,18 @@ function isRouteAllowedForRole(to, role, hasAnyPermission) {
 }
 
 router.beforeEach(async (to) => {
-  const publicRoutes = ['/login', '/register', '/reset-password', '/home', '/menu', '/preview']
+  const publicRoutes = ['/login', '/register', '/reset-password', '/home', '/menu', '/preview', '/qr-codes']
+  const isPublicPath = publicRoutes.includes(to.path) || to.path.startsWith('/qr/')
   const { isAuthenticated, fetchUser, hasAnyPermission, roleName, defaultRouteForRole } = useAuth()
 
   if (!isAuthenticated.value) {
-    if (publicRoutes.includes(to.path)) {
+    if (isPublicPath) {
       return true
     }
     return { path: '/login', query: { redirect: to.fullPath } }
   }
 
-  if (publicRoutes.includes(to.path)) {
+  if (isPublicPath) {
     return true
   }
 

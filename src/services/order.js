@@ -1,11 +1,22 @@
-import { api } from "./api.js";
+import { api, buildQuery } from "./api.js";
 
-export const fetchOrders = (params = {}) => {
-  const query = new URLSearchParams(
-    Object.fromEntries(Object.entries(params).filter(([, value]) => value))
-  ).toString();
-  return api.get(`/orders${query ? `?${query}` : ""}`);
-};
+export const fetchOrders = (params = {}) =>
+  api.get(`/orders${buildQuery(params)}`);
 
-export const updateOrderStatus = (orderId, status) =>
-  api.patch(`/orders/${orderId}/status`, { status });
+export const fetchOrderById = (orderId) =>
+  api.get(`/orders/${orderId}`);
+
+export const createOrder = (payload) =>
+  api.post("/orders", payload);
+
+export const updateOrder = (orderId, payload) =>
+  api.put(`/orders/${orderId}`, payload);
+
+export const updateOrderStatus = (orderId, status, extra = {}) =>
+  api.patch(`/orders/${orderId}/status`, { status, ...extra });
+
+export const cancelOrder = (orderId, payload) =>
+  api.post(`/orders/${orderId}/cancel`, payload);
+
+export const fetchOrderCancellations = (params = {}) =>
+  api.get(`/orders/cancellations${buildQuery(params)}`);

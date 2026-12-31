@@ -1,12 +1,12 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { AlertCircle, Check, Plus, Search, Undo2 } from '@lucide/vue'
+import { AlertCircle, Check, Plus, RefreshCw, Search, Undo2 } from '@lucide/vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
 import {
   fetchMenuItems,
   createMenuItem,
-  updateMenuItem,
+  updateMenuItemAvailability,
 } from '../../services/menuItem.js'
 import { fetchCategories } from '../../services/category.js'
 
@@ -21,9 +21,15 @@ const formError = ref('')
 const savedNotice = ref('')
 const apiError = ref('')
 const loading = ref(true)
+const submitting = ref(false)
+const pendingIds = reactive({})
+let noticeTimer = null
 
 const filters = ['All', '86 List', 'Available']
 const unavailableCount = computed(() => items.value.filter((item) => item.status === '86').length)
+const availableItemNames = computed(() =>
+  items.value.filter((item) => item.status === 'Available').map((item) => item.name)
+)
 const filteredItems = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
   return items.value.filter((item) => {
@@ -43,21 +49,50 @@ const mapMenuItem = (item) => ({
   updatedAt: item.updated_at || new Date().toISOString(),
 })
 
+function showSavedNotice(message) {
+  savedNotice.value = message
+  if (noticeTimer) window.clearTimeout(noticeTimer)
+  noticeTimer = window.setTimeout(() => { savedNotice.value = '' }, 2400)
+}
+
 async function addItem() {
   formError.value = ''
+  apiError.value = ''
   const name = itemName.value.trim()
   if (!name) {
-    formError.value = 'Enter a menu item name.'
+    formError.value = 'Enter or select a menu item name.'
     return
   }
+
+  const existing = items.value.find((item) => item.name.toLowerCase() === name.toLowerCase())
+  if (existing) {
+    if (existing.status === '86') {
+      formError.value = `"${existing.name}" is already on the 86 List.`
+      return
+    }
+    submitting.value = true
+    try {
+      await updateMenuItemAvailability(existing.id, 'unavailable')
+      existing.status = '86'
+      existing.updatedAt = new Date().toISOString()
+      itemName.value = ''
+      itemReason.value = ''
+      activeFilter.value = 'All'
+      showSavedNotice(`"${existing.name}" marked 86 (Unavailable).`)
+    } catch (error) {
+      apiError.value = error.message || 'Unable to mark this menu item unavailable.'
+    } finally {
+      submitting.value = false
+    }
+    return
+  }
+
   if (!itemCategory.value) {
     formError.value = 'Choose a menu category.'
     return
   }
-  if (items.value.some((item) => item.name.toLowerCase() === name.toLowerCase() && item.status === '86')) {
-    formError.value = 'This item is already on the 86 List.'
-    return
-  }
+
+  submitting.value = true
   try {
     const response = await createMenuItem({
       category_id: itemCategory.value,
@@ -71,23 +106,40 @@ async function addItem() {
     itemName.value = ''
     itemReason.value = ''
     activeFilter.value = 'All'
-    apiError.value = ''
+    showSavedNotice('86 List updated.')
   } catch (error) {
-    apiError.value = error.message || 'Unable to add this menu item.'
+    apiError.value = error.status === 403
+      ? 'Choose an existing menu item from the suggestions above to mark it unavailable (creating brand-new menu items requires Menu Manager access).'
+      : (error.message || 'Unable to add this menu item.')
+  } finally {
+    submitting.value = false
   }
 }
 
 async function toggleAvailability(item) {
-  const unavailable = item.status !== '86'
+  if (pendingIds[item.id]) return
+  const prevStatus = item.status
+  const prevUpdatedAt = item.updatedAt
+  const nextUnavailable = prevStatus !== '86'
+  const apiStatus = nextUnavailable ? 'unavailable' : 'available'
+
+  pendingIds[item.id] = true
+  apiError.value = ''
+  item.status = nextUnavailable ? '86' : 'Available'
+  item.updatedAt = new Date().toISOString()
+
   try {
-    await updateMenuItem(item.id, {
-      status: unavailable ? 'unavailable' : 'available',
-    })
-    item.status = unavailable ? '86' : 'Available'
-    item.updatedAt = new Date().toISOString()
-    apiError.value = ''
+    const res = await updateMenuItemAvailability(item.id, apiStatus)
+    if (res?.data?.updated_at) {
+      item.updatedAt = res.data.updated_at
+    }
+    showSavedNotice(`${item.name} marked ${nextUnavailable ? '86 (Unavailable)' : 'Available'}.`)
   } catch (error) {
+    item.status = prevStatus
+    item.updatedAt = prevUpdatedAt
     apiError.value = error.message || 'Unable to update menu item availability.'
+  } finally {
+    delete pendingIds[item.id]
   }
 }
 
@@ -130,9 +182,19 @@ onMounted(loadMenuAvailability)
         <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">86 List</h1>
         <p class="mt-1 text-xs text-slate-500">Manage unavailable menu items and restore them when they are back in stock.</p>
       </div>
-      <RouterLink to="/kitchen" class="inline-flex items-center gap-2 self-start rounded-lg bg-emerald-950 px-3.5 py-2.5 text-xs font-semibold text-white no-underline hover:bg-emerald-900 sm:self-auto">
-        <AlertCircle :size="14" />Open Kitchen Display
-      </RouterLink>
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <button
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          :disabled="loading"
+          @click="loadMenuAvailability"
+        >
+          <RefreshCw :size="14" :class="loading ? 'animate-spin' : ''" /> Refresh
+        </button>
+        <RouterLink to="/kitchen" class="inline-flex items-center gap-2 rounded-lg bg-emerald-950 px-3.5 py-2.5 text-xs font-semibold text-white no-underline hover:bg-emerald-900">
+          <AlertCircle :size="14" />Open Kitchen Display
+        </RouterLink>
+      </div>
     </section>
 
     <div v-if="apiError" class="mb-4 flex items-center justify-between gap-3 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs text-rose-700" role="alert">
@@ -164,7 +226,10 @@ onMounted(loadMenuAvailability)
       </div>
       <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.4fr_auto]" @submit.prevent="addItem">
         <label class="text-[10px] font-semibold text-slate-600">Menu item
-          <input v-model="itemName" required maxlength="80" placeholder="e.g. Pan-seared salmon" class="mt-1.5 h-9 w-full rounded-md border border-slate-200 px-3 text-xs outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" />
+          <input v-model="itemName" list="kitchen-available-items" required maxlength="80" placeholder="Select or enter dish (e.g. Margherita Pizza)" class="mt-1.5 h-9 w-full rounded-md border border-slate-200 px-3 text-xs outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" />
+          <datalist id="kitchen-available-items">
+            <option v-for="dishName in availableItemNames" :key="dishName" :value="dishName" />
+          </datalist>
         </label>
         <label class="text-[10px] font-semibold text-slate-600">Category
           <select v-model="itemCategory" required :disabled="loading || categories.length === 0" class="mt-1.5 h-9 w-full rounded-md border border-slate-200 bg-white px-3 text-xs outline-none focus:border-emerald-700 disabled:opacity-50">
@@ -175,7 +240,7 @@ onMounted(loadMenuAvailability)
         <label class="text-[10px] font-semibold text-slate-600">Reason
           <input v-model="itemReason" maxlength="120" placeholder="Optional reason" class="mt-1.5 h-9 w-full rounded-md border border-slate-200 px-3 text-xs outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" />
         </label>
-        <button type="submit" :disabled="loading || categories.length === 0" class="inline-flex h-9 items-center justify-center gap-1.5 self-end rounded-md bg-emerald-950 px-3 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"><Plus :size="14" />Add to 86 List</button>
+        <button type="submit" :disabled="loading || submitting || categories.length === 0" class="inline-flex h-9 items-center justify-center gap-1.5 self-end rounded-md bg-emerald-950 px-3 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"><Plus :size="14" />{{ submitting ? 'Saving…' : 'Mark 86' }}</button>
       </form>
       <p v-if="formError" class="mt-2 text-[11px] text-rose-600" role="alert">{{ formError }}</p>
     </section>
@@ -203,8 +268,8 @@ onMounted(loadMenuAvailability)
             <p class="mt-1 text-[10px] text-slate-500">{{ item.category }} <span class="mx-1 text-slate-300">·</span>{{ item.reason }}</p>
             <p class="mt-1 text-[9px] text-slate-400">Updated {{ formatUpdatedAt(item.updatedAt) }}</p>
           </div>
-          <button type="button" :disabled="loading" class="inline-flex items-center justify-center gap-1.5 self-start rounded-md border px-3 py-2 text-[10px] font-semibold sm:self-auto disabled:opacity-50" :class="item.status === '86' ? 'border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'border-rose-200 text-rose-700 hover:bg-rose-50'" @click="toggleAvailability(item)">
-            <Undo2 :size="13" />{{ item.status === '86' ? 'Mark available' : 'Mark unavailable' }}
+          <button type="button" :disabled="loading || Boolean(pendingIds[item.id])" class="inline-flex items-center justify-center gap-1.5 self-start rounded-md border px-3 py-2 text-[10px] font-semibold sm:self-auto disabled:opacity-50" :class="item.status === '86' ? 'border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'border-rose-200 text-rose-700 hover:bg-rose-50'" @click="toggleAvailability(item)">
+            <Undo2 :size="13" />{{ pendingIds[item.id] ? 'Updating…' : (item.status === '86' ? 'Mark available' : 'Mark unavailable') }}
           </button>
         </article>
         <p v-if="!loading && !apiError && filteredItems.length === 0" class="px-5 py-12 text-center text-xs text-slate-500">No items match this filter.</p>

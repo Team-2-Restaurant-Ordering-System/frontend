@@ -1,7 +1,15 @@
 <script setup>
-import { computed, onMounted, ref } from 'vue'
+import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
 import { fetchOrders, updateOrderStatus } from '../../services/order.js'
+import {
+  computeElapsedMinutes,
+  extractOrdersList,
+  formatElapsedClock,
+  resolveOrderCompletionAt,
+  resolveOrderStation,
+  resolveOrderTableLabel,
+} from '../../utils/kitchenOrders.js'
 import {
   AlertCircle,
   Check,
@@ -18,81 +26,83 @@ const stations = ['All Stations', 'Hot Line / Grill', 'Sauté & Pasta', 'Garde M
 const activeStation = ref('All Stations')
 const soundEnabled = ref(true)
 const lastBumped = ref(null)
-const completedToday = ref(124)
+const completedOrdersData = ref([])
 const orders = ref([])
 const loading = ref(true)
+const refreshing = ref(false)
 const error = ref('')
-
-const stationFor = (order) => {
-  const names = (order.items || []).map((entry) => {
-    const menuItem = entry.menuItem || entry.menu_item || entry
-    return String(menuItem.name || '').toLowerCase()
-  })
-  if (names.some((name) => /espresso|coffee|tea|juice|drink|cocktail|dessert|chocolate|fondant/.test(name))) {
-    return 'Dessert & Bar'
-  }
-  if (names.some((name) => /salad|crudo|burrata|carpaccio|starter/.test(name))) return 'Garde Manger'
-  if (names.some((name) => /pasta|gnocchi|tagliatelle|risotto|ragu/.test(name))) return 'Sauté & Pasta'
-  return 'Hot Line / Grill'
-}
+const updatingIds = reactive({})
+let pollTimer = null
 
 const mapOrder = (order) => {
-  const elapsedMinutes = order.created_at
-    ? Math.max(0, Math.floor((Date.now() - new Date(order.created_at).getTime()) / 60000))
-    : 0
-  const table = order.session?.table
-  const tableName = table?.code || table?.name || table?.number || order.table || 'Unassigned'
-  const guests = order.session?.guest_count ?? order.guests ?? 0
+  const elapsedMinutes = computeElapsedMinutes(order.created_at)
   const apiStatus = String(order.status || 'pending').toLowerCase()
-  let status = apiStatus === 'pending'
-    ? 'new'
-    : apiStatus === 'preparing'
-      ? 'preparing'
-      : apiStatus === 'ready'
-        ? 'ready'
-        : 'on-track'
-  if (elapsedMinutes >= 15 && ['new', 'preparing', 'on-track'].includes(status)) status = 'delayed'
+  const isDelayed = elapsedMinutes >= 15 && ['pending', 'preparing'].includes(apiStatus)
+  const displayStatus = isDelayed
+    ? 'delayed'
+    : apiStatus === 'pending'
+      ? 'new'
+      : apiStatus === 'preparing'
+        ? 'preparing'
+        : apiStatus === 'ready'
+          ? 'ready'
+          : 'on-track'
 
   return {
     numericId: order.id,
     id: order.order_number || order.id,
-    table: tableName,
-    guests,
-    server: order.user?.name || 'Unassigned',
-    elapsed: `${String(Math.floor(elapsedMinutes / 60)).padStart(2, '0')}:${String(elapsedMinutes % 60).padStart(2, '0')}`,
-    station: stationFor(order),
-    status,
+    table: resolveOrderTableLabel(order),
+    guests: order.session?.guest_count ?? order.guests ?? 0,
+    server: order.user?.name || (order.session ? 'QR Guest' : 'Unassigned'),
+    elapsedMinutes,
+    elapsed: formatElapsedClock(elapsedMinutes),
+    station: resolveOrderStation(order, 'detailed'),
+    apiStatus,
+    isDelayed,
+    status: displayStatus,
     allergy: order.note ? `Order note: ${order.note}` : '',
     items: (order.items || []).map((entry) => {
       const menuItem = entry.menuItem || entry.menu_item || entry
+      const itemNote = String(entry.note || '').trim()
       return {
         quantity: entry.quantity ?? entry.qty ?? 1,
         name: menuItem.name || 'Menu item',
-        detail: menuItem.description || '',
-        station: stationFor({ items: [entry] }).replace(' / Grill', ''),
-        done: apiStatus === 'ready',
+        detail: itemNote || menuItem.description || '',
+        hasNote: Boolean(itemNote),
+        station: resolveOrderStation({ items: [entry] }, 'detailed').replace(' / Grill', ''),
+        done: apiStatus === 'ready' || entry.status === 'ready',
       }
     }),
   }
 }
 
-onMounted(async () => {
-  loading.value = true
+async function loadTickets({ silent = false } = {}) {
+  if (!silent) loading.value = true
+  else refreshing.value = true
   error.value = ''
   try {
-    const response = await fetchOrders()
-    const payload = response.data
-    const orderList = Array.isArray(payload) ? payload : payload?.data || []
+    const response = await fetchOrders({ per_page: 100 })
+    const orderList = extractOrdersList(response)
     orders.value = orderList
       .filter((order) => !['completed', 'cancelled'].includes(String(order.status).toLowerCase()))
       .map(mapOrder)
-    completedToday.value = (Array.isArray(payload) ? payload : payload?.data || [])
-      .filter((order) => String(order.status).toLowerCase() === 'completed').length
+    completedOrdersData.value = orderList
+      .filter((order) => String(order.status).toLowerCase() === 'completed')
   } catch (err) {
     error.value = err.message || 'Unable to load kitchen orders.'
   } finally {
     loading.value = false
+    refreshing.value = false
   }
+}
+
+onMounted(() => {
+  loadTickets()
+  pollTimer = window.setInterval(() => loadTickets({ silent: true }), 15000)
+})
+
+onUnmounted(() => {
+  if (pollTimer) window.clearInterval(pollTimer)
 })
 
 const visibleOrders = computed(() =>
@@ -102,10 +112,32 @@ const visibleOrders = computed(() =>
 )
 
 const inProgressCount = computed(() =>
-  orders.value.filter((order) => ['preparing', 'on-track', 'delayed'].includes(order.status)).length,
+  orders.value.filter((order) => ['pending', 'preparing'].includes(order.apiStatus)).length,
 )
 
-const delayedCount = computed(() => orders.value.filter((order) => order.status === 'delayed').length)
+const delayedCount = computed(() => orders.value.filter((order) => order.isDelayed).length)
+
+const completedToday = computed(() => completedOrdersData.value.length)
+
+const avgPrepMinutes = computed(() => {
+  if (completedOrdersData.value.length > 0) {
+    const mins = completedOrdersData.value.map((o) =>
+      computeElapsedMinutes(o.created_at, resolveOrderCompletionAt(o))
+    )
+    return (mins.reduce((a, b) => a + b, 0) / mins.length).toFixed(1)
+  }
+  if (!orders.value.length) return '0.0'
+  const total = orders.value.reduce((sum, o) => sum + o.elapsedMinutes, 0)
+  return (total / orders.value.length).toFixed(1)
+})
+
+const onTimeRateLabel = computed(() => {
+  const total = orders.value.length + completedOrdersData.value.length
+  if (!total) return '100% on-time'
+  const late = orders.value.filter((o) => o.isDelayed).length
+  const pct = Math.max(0, Math.round(((total - late) / total) * 100))
+  return `${pct}% on-time`
+})
 
 function statusLabel(status) {
   return {
@@ -128,11 +160,22 @@ function statusTextClass(status) {
 }
 
 async function startPreparing(order) {
+  const key = order.numericId ?? order.id
+  if (updatingIds[key]) return
+  const prevApiStatus = order.apiStatus
+  const prevStatus = order.status
+  error.value = ''
+  updatingIds[key] = true
+  order.apiStatus = 'preparing'
+  order.status = order.isDelayed ? 'delayed' : 'preparing'
   try {
-    await updateOrderStatus(order.numericId ?? order.id, 'preparing')
-    order.status = 'preparing'
+    await updateOrderStatus(key, 'preparing')
   } catch (err) {
+    order.apiStatus = prevApiStatus
+    order.status = prevStatus
     error.value = err.message || 'Unable to start preparing the order.'
+  } finally {
+    delete updatingIds[key]
   }
 }
 
@@ -141,35 +184,75 @@ function toggleItem(item) {
 }
 
 async function markReady(order) {
+  const key = order.numericId ?? order.id
+  if (updatingIds[key]) return
+  const prevApiStatus = order.apiStatus
+  const prevStatus = order.status
+  const prevDelayed = order.isDelayed
+  const prevDone = order.items.map((item) => item.done)
+  error.value = ''
+  updatingIds[key] = true
+  order.apiStatus = 'ready'
+  order.isDelayed = false
+  order.status = 'ready'
+  order.items.forEach((item) => { item.done = true })
   try {
-    await updateOrderStatus(order.numericId ?? order.id, 'ready')
-    order.status = 'ready'
-    order.items.forEach((item) => { item.done = true })
+    await updateOrderStatus(key, 'ready')
   } catch (err) {
+    order.apiStatus = prevApiStatus
+    order.status = prevStatus
+    order.isDelayed = prevDelayed
+    order.items.forEach((item, idx) => { item.done = prevDone[idx] })
     error.value = err.message || 'Unable to mark the order ready.'
+  } finally {
+    delete updatingIds[key]
   }
 }
 
 async function bumpOrder(order) {
+  const key = order.numericId ?? order.id
+  if (updatingIds[key]) return
+  const prevIndex = orders.value.findIndex((ticket) => ticket.id === order.id)
+  const prevLastBumped = lastBumped.value
+  error.value = ''
+  updatingIds[key] = true
+  lastBumped.value = { ...order, items: order.items.map((item) => ({ ...item })) }
+  orders.value = orders.value.filter((ticket) => ticket.id !== order.id)
   try {
-    await updateOrderStatus(order.numericId ?? order.id, 'completed')
-    lastBumped.value = { ...order, items: order.items.map((item) => ({ ...item })) }
-    orders.value = orders.value.filter((ticket) => ticket.id !== order.id)
-    completedToday.value += 1
+    await updateOrderStatus(key, 'completed')
+    completedOrdersData.value.unshift({
+      ...order,
+      status: 'completed',
+      created_at: new Date(Date.now() - order.elapsedMinutes * 60000).toISOString(),
+    })
   } catch (err) {
+    const insertAt = prevIndex >= 0 ? prevIndex : 0
+    orders.value.splice(insertAt, 0, order)
+    lastBumped.value = prevLastBumped
     error.value = err.message || 'Unable to complete the order.'
+  } finally {
+    delete updatingIds[key]
   }
 }
 
 async function recallLastBumped() {
   if (!lastBumped.value || orders.value.some((order) => order.id === lastBumped.value.id)) return
+  const ticket = lastBumped.value
+  const key = ticket.numericId ?? ticket.id
+  if (updatingIds[key]) return
+  error.value = ''
+  updatingIds[key] = true
   try {
-    await updateOrderStatus(lastBumped.value.numericId ?? lastBumped.value.id, 'ready')
-    orders.value.unshift({ ...lastBumped.value, status: 'ready' })
-    completedToday.value = Math.max(0, completedToday.value - 1)
+    await updateOrderStatus(key, 'ready')
+    orders.value.unshift({ ...ticket, apiStatus: 'ready', isDelayed: false, status: 'ready' })
+    completedOrdersData.value = completedOrdersData.value.filter(
+      (entry) => (entry.order_number || entry.id) !== ticket.id
+    )
     lastBumped.value = null
   } catch (err) {
     error.value = err.message || 'Unable to recall the order.'
+  } finally {
+    delete updatingIds[key]
   }
 }
 
@@ -211,6 +294,14 @@ async function toggleFullscreen() {
       </div>
 
       <div class="flex shrink-0 items-center justify-end gap-2">
+        <button
+          type="button"
+          class="btn-3d-secondary inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
+          :disabled="loading || refreshing"
+          @click="loadTickets({ silent: false })"
+        >
+          <RefreshCw :size="13" :class="loading || refreshing ? 'animate-spin' : ''" /> Refresh
+        </button>
         <button
           type="button"
           class="btn-3d-danger-soft inline-flex items-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-50"
@@ -291,7 +382,9 @@ async function toggleFullscreen() {
               <p class="text-xs font-semibold leading-snug" :class="item.allergy ? 'text-rose-700' : 'text-slate-900'">
                 <span class="font-extrabold">{{ item.quantity }}×</span> {{ item.name }}
               </p>
-              <p class="mt-0.5 text-[11px] leading-snug text-slate-500">{{ item.detail }}</p>
+              <p v-if="item.detail" class="mt-0.5 text-[11px] leading-snug" :class="item.hasNote ? 'font-semibold text-amber-700' : 'text-slate-500'">
+                {{ item.hasNote ? `Note: ${item.detail}` : item.detail }}
+              </p>
             </div>
             <span class="shrink-0 rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
               {{ item.station }}
@@ -301,28 +394,31 @@ async function toggleFullscreen() {
 
         <footer class="border-t border-slate-100 bg-slate-50/60 p-3">
           <button
-            v-if="order.status === 'new'"
+            v-if="order.apiStatus === 'pending'"
             type="button"
-            class="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-400 active:translate-y-px"
+            :disabled="Boolean(updatingIds[order.numericId ?? order.id])"
+            class="flex w-full items-center justify-center gap-2 rounded-xl bg-amber-500 px-4 py-2.5 text-xs font-bold text-slate-950 shadow-sm transition hover:bg-amber-400 active:translate-y-px disabled:opacity-50"
             @click="startPreparing(order)"
           >
-            <ChefHat :size="15" /> Start Preparing
+            <ChefHat :size="15" /> {{ updatingIds[order.numericId ?? order.id] ? 'Updating…' : 'Start Preparing' }}
           </button>
           <button
-            v-else-if="order.status === 'ready'"
+            v-else-if="order.apiStatus === 'ready'"
             type="button"
+            :disabled="Boolean(updatingIds[order.numericId ?? order.id])"
             class="btn-3d-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white"
             @click="bumpOrder(order)"
           >
-            <CheckCircle2 :size="15" /> Complete / Bump Order
+            <CheckCircle2 :size="15" /> {{ updatingIds[order.numericId ?? order.id] ? 'Completing…' : 'Complete / Bump Order' }}
           </button>
           <button
             v-else
             type="button"
+            :disabled="Boolean(updatingIds[order.numericId ?? order.id])"
             class="btn-3d-primary flex w-full items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-xs font-bold text-white"
             @click="markReady(order)"
           >
-            <Check :size="15" /> Mark as Ready
+            <Check :size="15" /> {{ updatingIds[order.numericId ?? order.id] ? 'Updating…' : 'Mark as Ready' }}
           </button>
         </footer>
       </article>
@@ -337,7 +433,7 @@ async function toggleFullscreen() {
       <div class="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
         <div class="flex items-baseline gap-2">
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Avg Prep</span>
-          <strong class="text-sm font-bold text-slate-900">14.2 min</strong>
+          <strong class="text-sm font-bold text-slate-900">{{ avgPrepMinutes }} min</strong>
           <span class="text-emerald-700 font-medium">(Target &lt;15m)</span>
         </div>
         <div class="flex items-baseline gap-2">
@@ -348,7 +444,7 @@ async function toggleFullscreen() {
         <div class="flex items-baseline gap-2">
           <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Completed Today</span>
           <strong class="text-sm font-bold text-slate-900">{{ completedToday }}</strong>
-          <span class="text-slate-500">99.2% on-time</span>
+          <span class="text-slate-500">{{ onTimeRateLabel }}</span>
         </div>
       </div>
 

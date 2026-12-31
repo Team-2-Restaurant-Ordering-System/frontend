@@ -1,9 +1,16 @@
 <script setup>
 import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { CheckCircle2, ChevronDown, Clock3, Search, XCircle } from '@lucide/vue'
+import { CheckCircle2, ChevronDown, Clock3, RefreshCw, Search, XCircle } from '@lucide/vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
 import { fetchOrders } from '../../services/order.js'
+import {
+  computeElapsedMinutes,
+  extractOrdersList,
+  resolveOrderCompletionAt,
+  resolveOrderStation,
+  resolveOrderTableLabel,
+} from '../../utils/kitchenOrders.js'
 
 const history = ref([])
 const loading = ref(true)
@@ -16,46 +23,23 @@ const selectedOrder = ref(null)
 const statusOptions = ['All statuses', 'Completed', 'Cancelled']
 const dateOptions = ['Today', 'All dates']
 
-const stationFor = (order) => {
-  const names = (order.items || []).map((entry) => {
-    const menuItem = entry.menuItem || entry.menu_item || entry
-    return String(menuItem.name || '').toLowerCase()
-  })
-  if (names.some((name) => /espresso|coffee|tea|dessert|chocolate|fondant|drink/.test(name))) return 'Dessert & Bar'
-  if (names.some((name) => /salad|greens|burrata|crudo|starter/.test(name))) return 'Garde Manger'
-  if (names.some((name) => /pasta|risotto|gnocchi|tagliatelle|ragu/.test(name))) return 'Sauté & Pasta'
-  return 'Hot Line / Grill'
-}
-
 const mapHistoryOrder = (order) => {
-  const createdAt = order.created_at ? new Date(order.created_at) : new Date()
-  const statusHistory = order.statusHistories || order.status_histories || []
-  const completionHistory = [...statusHistory].reverse().find((entry) =>
-    ['completed', 'cancelled'].includes(String(entry.status || '').toLower())
-  )
-  const completedAt = completionHistory?.created_at
-    || completionHistory?.updated_at
-    || order.updated_at
-    || createdAt.toISOString()
-  const completedDate = new Date(completedAt)
-  const elapsedMinutes = Number.isNaN(completedDate.getTime())
-    ? 0
-    : Math.max(0, Math.floor((completedDate.getTime() - createdAt.getTime()) / 60000))
-  const table = order.session?.table
-  const tableName = table?.code || table?.name || table?.number || order.table || 'Unassigned'
+  const completedAt = resolveOrderCompletionAt(order)
+  const elapsedMinutes = computeElapsedMinutes(order.created_at, completedAt)
   const items = (order.items || []).map((entry) => {
     const menuItem = entry.menuItem || entry.menu_item || entry
     const quantity = entry.quantity ?? entry.qty ?? 1
-    return `${menuItem.name || 'Menu item'} ×${quantity}`
+    const note = entry.note ? ` (${entry.note})` : ''
+    return `${menuItem.name || 'Menu item'} ×${quantity}${note}`
   })
   const status = String(order.status).toLowerCase() === 'cancelled' ? 'Cancelled' : 'Completed'
 
   return {
     id: order.order_number || order.id,
     numericId: order.id,
-    table: tableName,
-    server: order.user?.name || 'Unassigned',
-    station: stationFor(order),
+    table: resolveOrderTableLabel(order),
+    server: order.user?.name || (order.session ? 'QR Guest' : 'Unassigned'),
+    station: resolveOrderStation(order, 'detailed'),
     items,
     prepMinutes: elapsedMinutes,
     status,
@@ -63,13 +47,12 @@ const mapHistoryOrder = (order) => {
   }
 }
 
-onMounted(async () => {
+async function loadHistory() {
   loading.value = true
   error.value = ''
   try {
-    const response = await fetchOrders()
-    const payload = response.data
-    const orderList = Array.isArray(payload) ? payload : payload?.data || []
+    const response = await fetchOrders({ per_page: 100 })
+    const orderList = extractOrdersList(response)
     history.value = orderList
       .filter((order) => ['completed', 'cancelled'].includes(String(order.status).toLowerCase()))
       .map(mapHistoryOrder)
@@ -78,7 +61,9 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(loadHistory)
 
 const filteredHistory = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
@@ -118,9 +103,14 @@ function formatTime(value) {
         <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">Order History</h1>
         <p class="mt-1 text-xs text-slate-500">Review recently completed and cancelled kitchen tickets.</p>
       </div>
-      <RouterLink to="/kitchen" class="inline-flex items-center gap-2 self-start rounded-lg bg-emerald-950 px-3.5 py-2.5 text-xs font-semibold text-white no-underline hover:bg-emerald-900 sm:self-auto">
-        <Clock3 :size="14" />Back to Kitchen Display
-      </RouterLink>
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <button type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" :disabled="loading" @click="loadHistory">
+          <RefreshCw :size="14" :class="loading ? 'animate-spin' : ''" /> Refresh
+        </button>
+        <RouterLink to="/kitchen" class="inline-flex items-center gap-2 rounded-lg bg-emerald-950 px-3.5 py-2.5 text-xs font-semibold text-white no-underline hover:bg-emerald-900">
+          <Clock3 :size="14" />Back to Kitchen Display
+        </RouterLink>
+      </div>
     </section>
 
     <p v-if="error" role="alert" class="mb-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
