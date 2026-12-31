@@ -1,244 +1,236 @@
 <script setup>
-import { ref } from 'vue'
-import { useRouter } from 'vue-router'
+import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { useRoute } from 'vue-router'
 import {
-  Clock,
-  CheckCircle2,
-  Utensils,
-  Receipt,
-  BellRing,
   ArrowLeft,
-  CreditCard,
+  Check,
   ChefHat,
-  Sparkles,
-  PhoneCall
+  Clock3,
+  Receipt,
+  RefreshCw,
+  Search,
+  UtensilsCrossed,
 } from '@lucide/vue'
+import { fetchPublicOrder } from '../../services/publicQr.js'
 
-const router = useRouter()
+const LAST_ORDER_KEY = 'ros.qr.lastOrder'
+const route = useRoute()
 
-const waiterCalled = ref(false)
-const orderPlaced = ref(true)
+const orderNumberInput = ref('')
+const order = ref(null)
+const loading = ref(false)
+const error = ref('')
+let pollTimer = null
 
-const orderDetails = ref({
-  id: '#ORD-1092',
-  table: 'T-04 Main Dining',
-  timestamp: 'Today at 1:18 PM',
-  status: 'In Kitchen',
-  guestCount: 2,
-  items: [
-    {
-      id: 1,
-      name: 'Handmade Truffle Tagliatelle',
-      notes: 'Extra parmigiano reggiano cheese',
-      quantity: 2,
-      price: 26.00,
-      total: 52.00
-    },
-    {
-      id: 2,
-      name: 'Heirloom Burrata & Peach Salad',
-      notes: 'Balsamic dressing on the side',
-      quantity: 1,
-      price: 18.50,
-      total: 18.50
-    },
-    {
-      id: 3,
-      name: 'Sparkling San Pellegrino (750ml)',
-      notes: 'Served with fresh lime slices',
-      quantity: 1,
-      price: 6.50,
-      total: 6.50
-    }
+const stepIndexMap = {
+  pending: 0,
+  preparing: 1,
+  ready: 2,
+  completed: 3,
+}
+
+const steps = computed(() => {
+  const status = String(order.value?.status || 'pending').toLowerCase()
+  if (status === 'cancelled') {
+    return [
+      { label: 'Order Sent', state: 'completed' },
+      { label: 'Cancelled', state: 'cancelled' },
+    ]
+  }
+
+  const activeIdx = stepIndexMap[status] ?? 0
+  return [
+    { label: 'Order Sent', state: activeIdx > 0 ? 'completed' : 'active' },
+    { label: 'Preparing', state: activeIdx > 1 ? 'completed' : activeIdx === 1 ? 'active' : 'pending' },
+    { label: 'Plated & Ready', state: activeIdx > 2 ? 'completed' : activeIdx === 2 ? 'active' : 'pending' },
+    { label: 'Served', state: activeIdx >= 3 ? 'completed' : 'pending' },
   ]
 })
 
-const steps = [
-  { label: 'Order Sent', time: '1:18 PM', status: 'completed' },
-  { label: 'In Kitchen', time: '1:21 PM', status: 'active' },
-  { label: 'Plated & Ready', time: '~1:33 PM', status: 'pending' },
-  { label: 'Served to Table', time: 'Pending', status: 'pending' }
-]
+const backMenuLink = computed(() => {
+  const qr = order.value?.session?.table?.qr_token
+  return qr ? { path: '/home', query: { table: qr } } : { path: '/home' }
+})
 
-const subtotal = 77.00
-const tax = 6.16
-const serviceCharge = 7.70
-const grandTotal = 90.86
-
-function callWaiter() {
-  waiterCalled.value = true
-  setTimeout(() => {
-    waiterCalled.value = false
-  }, 4000)
+async function loadOrder(targetNumber, { silent = false } = {}) {
+  const code = String(targetNumber || '').trim()
+  if (!code) return
+  if (!silent) loading.value = true
+  error.value = ''
+  try {
+    const res = await fetchPublicOrder(code)
+    order.value = res.data
+    orderNumberInput.value = res.data.order_number
+    try {
+      sessionStorage.setItem(LAST_ORDER_KEY, res.data.order_number)
+    } catch {
+      // Ignore storage error
+    }
+  } catch (err) {
+    error.value = err.message || 'Could not find that order number.'
+    order.value = null
+  } finally {
+    loading.value = false
+  }
 }
+
+onMounted(() => {
+  const initialCode =
+    (typeof route.query.order === 'string' ? route.query.order : '') ||
+    sessionStorage.getItem(LAST_ORDER_KEY) ||
+    ''
+  if (initialCode) {
+    orderNumberInput.value = initialCode
+    loadOrder(initialCode)
+  }
+  pollTimer = window.setInterval(() => {
+    if (order.value?.order_number && !['completed', 'cancelled'].includes(order.value.status)) {
+      loadOrder(order.value.order_number, { silent: true })
+    }
+  }, 15000)
+})
+
+onUnmounted(() => {
+  if (pollTimer) clearInterval(pollTimer)
+})
 </script>
 
 <template>
-  <div class="mx-auto max-w-4xl px-4 py-6 sm:px-6 sm:py-8">
-    <!-- Back to Menu Button -->
-    <div class="mb-6 flex items-center justify-between">
-      <router-link
-        to="/"
-        class="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 hover:text-emerald-800 transition"
-      >
-        <ArrowLeft :size="14" />
-        <span>Back to Menu</span>
-      </router-link>
+  <div class="min-h-screen w-full overflow-x-clip bg-[#F6F8F6] px-4 py-6 font-sans text-slate-900 sm:px-6 sm:py-8">
+    <div class="mx-auto w-full max-w-2xl">
+      <div class="mb-6 flex items-center justify-between gap-3">
+        <router-link
+          :to="backMenuLink"
+          class="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition hover:bg-emerald-50 hover:text-emerald-800"
+        >
+          <ArrowLeft :size="15" /> Back to Menu
+        </router-link>
 
-      <span class="rounded-full bg-emerald-50 px-3 py-1 text-xs font-bold text-emerald-800 border border-emerald-200">
-        Live Kitchen Status
-      </span>
-    </div>
-
-    <!-- Active Order Tracker Header Card -->
-    <div class="rounded-2xl border border-slate-200/90 bg-white p-6 shadow-xs sm:p-8">
-      <div class="flex flex-col gap-4 border-b border-slate-100 pb-6 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <div class="flex items-center gap-2">
-            <span class="text-xs font-bold uppercase tracking-wider text-slate-400">Order Reference</span>
-            <span class="font-bold text-emerald-800">{{ orderDetails.id }}</span>
-          </div>
-          <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">
-            Table {{ orderDetails.table }}
-          </h1>
-          <p class="mt-1 text-xs text-slate-500">
-            Placed {{ orderDetails.timestamp }} · Party of {{ orderDetails.guestCount }}
-          </p>
-        </div>
-
-        <div class="flex flex-wrap items-center gap-2">
-          <button
-            @click="callWaiter"
-            type="button"
-            class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-xs font-semibold text-slate-700 shadow-xs transition hover:bg-slate-50"
-          >
-            <PhoneCall :size="14" class="text-emerald-700" />
-            <span>{{ waiterCalled ? 'Waiter Notified!' : 'Call Waiter' }}</span>
-          </button>
-
-          <router-link
-            to="/"
-            class="inline-flex items-center gap-1.5 rounded-lg bg-emerald-800 px-3.5 py-2 text-xs font-semibold text-white shadow-xs transition hover:bg-emerald-900"
-          >
-            <Utensils :size="14" />
-            <span>Add More Items</span>
-          </router-link>
-        </div>
+        <button
+          v-if="order"
+          type="button"
+          class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/70 transition hover:bg-emerald-100"
+          @click="loadOrder(order.order_number)"
+        >
+          <RefreshCw :size="13" /> Refresh Status
+        </button>
       </div>
 
-      <!-- Stepper Kitchen Progress -->
-      <div class="py-8">
-        <h2 class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-6">
-          Preparation Progress
-        </h2>
+      <form class="mb-6 flex w-full min-w-0 gap-2" @submit.prevent="loadOrder(orderNumberInput)">
+        <div class="relative min-w-0 flex-1">
+          <Search :size="16" class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+          <input
+            v-model="orderNumberInput"
+            type="text"
+            placeholder="Order number (e.g. ORD-...)"
+            class="w-full min-w-0 rounded-full border border-slate-200/80 bg-white py-3 pl-10 pr-4 text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-[0_2px_10px_rgba(15,23,42,0.03)] focus:border-emerald-700 focus:outline-none"
+          />
+        </div>
+        <button
+          type="submit"
+          :disabled="loading || !orderNumberInput.trim()"
+          class="shrink-0 rounded-full bg-emerald-800 px-5 py-3 text-xs font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-50"
+        >
+          Track
+        </button>
+      </form>
 
-        <div class="relative grid grid-cols-2 gap-4 sm:grid-cols-4">
+      <div v-if="loading" class="rounded-[28px] border border-slate-200/70 bg-white p-12 text-center text-sm text-slate-500">
+        Checking kitchen status...
+      </div>
+
+      <div v-else-if="error" role="alert" class="rounded-[28px] border border-rose-200 bg-rose-50 p-6 text-center text-sm font-semibold text-rose-700">
+        {{ error }}
+      </div>
+
+      <div v-else-if="!order" class="rounded-[28px] border border-slate-200/70 bg-white p-12 text-center shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
+        <div class="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-800">
+          <ChefHat :size="26" />
+        </div>
+        <h1 class="text-base font-bold text-slate-900">Track Your QR Order</h1>
+        <p class="mt-1 text-xs text-slate-500">Place an order from your table QR menu or enter an order number above.</p>
+        <router-link to="/home" class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-900">
+          <UtensilsCrossed :size="14" /> Start exploring
+        </router-link>
+      </div>
+
+      <div v-else class="overflow-hidden rounded-[28px] border border-slate-200/70 bg-white p-6 shadow-[0_2px_14px_rgba(15,23,42,0.04)]">
+        <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 pb-5">
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Live Kitchen Tracker</p>
+            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">#{{ order.order_number }}</h1>
+            <p class="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-500">
+              <Clock3 :size="13" />
+              Table {{ order.session?.table?.table_number || 'Dine-In' }}
+              <span v-if="order.session?.guest_name">· {{ order.session.guest_name }}</span>
+            </p>
+          </div>
+
+          <router-link
+            :to="backMenuLink"
+            class="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-900"
+          >
+            <UtensilsCrossed :size="13" /> Add More Items
+          </router-link>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3 py-6 sm:grid-cols-4">
           <div
             v-for="(step, idx) in steps"
             :key="step.label"
-            class="flex flex-col items-start rounded-xl border p-4 transition"
+            class="rounded-2xl p-3.5 transition"
             :class="
-              step.status === 'completed'
-                ? 'border-emerald-200 bg-emerald-50/50 text-slate-800'
-                : step.status === 'active'
-                ? 'border-emerald-600 bg-white shadow-xs ring-2 ring-emerald-600/10'
-                : 'border-slate-100 bg-slate-50/60 text-slate-400'
+              step.state === 'completed'
+                ? 'bg-[#EAF3EC]'
+                : step.state === 'active'
+                  ? 'bg-emerald-50 ring-1 ring-emerald-700/25'
+                  : step.state === 'cancelled'
+                    ? 'bg-rose-50'
+                    : 'bg-slate-50 text-slate-400'
             "
           >
-            <div class="flex items-center gap-2">
+            <div class="flex items-center justify-between">
               <span
                 class="grid size-6 place-items-center rounded-full text-xs font-bold"
                 :class="
-                  step.status === 'completed'
-                    ? 'bg-emerald-700 text-white'
-                    : step.status === 'active'
+                  step.state === 'completed' || step.state === 'active'
                     ? 'bg-emerald-800 text-white'
-                    : 'bg-slate-200 text-slate-500'
+                    : step.state === 'cancelled'
+                      ? 'bg-rose-600 text-white'
+                      : 'bg-slate-200 text-slate-500'
                 "
               >
-                {{ idx + 1 }}
+                <Check v-if="step.state === 'completed'" :size="13" />
+                <span v-else>{{ idx + 1 }}</span>
               </span>
-              <span v-if="step.status === 'active'" class="flex size-2 rounded-full bg-emerald-500 animate-ping"></span>
+              <span v-if="step.state === 'active'" class="size-2 animate-ping rounded-full bg-emerald-700"></span>
             </div>
-
             <p class="mt-3 text-xs font-bold text-slate-900">{{ step.label }}</p>
-            <span class="mt-0.5 text-[11px] text-slate-500">{{ step.time }}</span>
-          </div>
-        </div>
-      </div>
-
-      <!-- Itemized Receipt Breakdown -->
-      <div class="border-t border-slate-100 pt-6">
-        <div class="flex items-center gap-2 mb-4">
-          <Receipt :size="17" class="text-emerald-800" />
-          <h2 class="text-sm font-bold text-slate-900">Itemized Order Summary</h2>
-        </div>
-
-        <div class="overflow-x-auto">
-          <table class="w-full text-left text-xs">
-            <thead class="bg-slate-50 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
-              <tr>
-                <th class="py-2.5 px-3 rounded-l-lg">Dish Item</th>
-                <th class="py-2.5 px-3 text-center">Qty</th>
-                <th class="py-2.5 px-3 text-right">Price</th>
-                <th class="py-2.5 px-3 text-right rounded-r-lg">Total</th>
-              </tr>
-            </thead>
-            <tbody class="divide-y divide-slate-100">
-              <tr v-for="item in orderDetails.items" :key="item.id">
-                <td class="py-3 px-3">
-                  <p class="font-semibold text-slate-900">{{ item.name }}</p>
-                  <p class="text-[11px] text-slate-400">{{ item.notes }}</p>
-                </td>
-                <td class="py-3 px-3 text-center font-bold text-slate-700">
-                  {{ item.quantity }}x
-                </td>
-                <td class="py-3 px-3 text-right text-slate-600">
-                  ${{ item.price.toFixed(2) }}
-                </td>
-                <td class="py-3 px-3 text-right font-bold text-slate-900">
-                  ${{ item.total.toFixed(2) }}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Bill Totals Card -->
-        <div class="mt-6 rounded-xl border border-slate-100 bg-slate-50/70 p-4 space-y-2 text-xs">
-          <div class="flex justify-between text-slate-600">
-            <span>Subtotal</span>
-            <span class="font-semibold text-slate-800">${{ subtotal.toFixed(2) }}</span>
-          </div>
-          <div class="flex justify-between text-slate-600">
-            <span>Sales Tax (8%)</span>
-            <span class="font-semibold text-slate-800">${{ tax.toFixed(2) }}</span>
-          </div>
-          <div class="flex justify-between text-slate-600">
-            <span>Gratuity / Service (10%)</span>
-            <span class="font-semibold text-slate-800">${{ serviceCharge.toFixed(2) }}</span>
-          </div>
-          <div class="flex justify-between border-t border-slate-200 pt-2 text-base font-bold text-slate-900">
-            <span>Grand Total</span>
-            <span class="text-emerald-800">${{ grandTotal.toFixed(2) }}</span>
           </div>
         </div>
 
-        <!-- Pay / Settle Button -->
-        <div class="mt-6 flex flex-col gap-3 sm:flex-row sm:justify-end">
-          <button
-            type="button"
-            class="inline-flex items-center justify-center gap-2 rounded-xl border border-slate-200 bg-white px-5 py-2.5 text-xs font-bold text-slate-700 shadow-xs hover:bg-slate-50"
-          >
-            Split Bill
-          </button>
-          <button
-            type="button"
-            class="inline-flex items-center justify-center gap-2 rounded-xl bg-emerald-800 px-6 py-2.5 text-xs font-bold text-white shadow-xs transition hover:bg-emerald-900"
-          >
-            <CreditCard :size="15" />
-            <span>Request Bill & Pay ($90.86)</span>
-          </button>
+        <div class="border-t border-slate-200/80 pt-5">
+          <div class="mb-3 flex items-center gap-2">
+            <Receipt :size="16" class="text-emerald-800" />
+            <h2 class="text-sm font-bold text-slate-900">Items Ordered</h2>
+          </div>
+
+          <ul class="divide-y divide-slate-100 text-xs">
+            <li v-for="entry in order.items || []" :key="entry.id" class="flex items-start justify-between gap-3 py-3">
+              <div>
+                <p class="font-bold text-slate-900">
+                  {{ entry.quantity }}× {{ entry.menu_item?.name || entry.menuItem?.name || 'Menu item' }}
+                </p>
+                <p v-if="entry.note" class="mt-0.5 text-[11px] text-emerald-700">{{ entry.note }}</p>
+              </div>
+              <span class="font-bold text-slate-900">${{ Number(entry.subtotal || 0).toFixed(2) }}</span>
+            </li>
+          </ul>
+
+          <div class="mt-4 flex items-center justify-between rounded-2xl bg-[#EAF3EC] px-4 py-3.5 text-sm font-bold text-slate-900">
+            <span>Total</span>
+            <span class="text-emerald-900">${{ Number(order.total_amount || 0).toFixed(2) }}</span>
+          </div>
         </div>
       </div>
     </div>

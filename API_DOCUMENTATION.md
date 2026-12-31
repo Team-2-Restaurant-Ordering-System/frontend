@@ -892,6 +892,32 @@ Requires `auth:sanctum` token. Creating notifications (`POST`) additionally requ
 
 ---
 
+### 4.3 Public Customer QR Table & Order API (`PublicQrController`)
+
+No authentication required (`auth:sanctum` is NOT applied).
+
+| Endpoint | Method | Description |
+| --- | --- | --- |
+| `/public/tables` | `GET` | List public restaurant table metadata and `qr_token` values |
+| `/public/tables/{qrToken}` | `GET` | Resolve a scanned table QR token (`qr_token` or `table_number`) and active session |
+| `/public/orders` | `POST` | Place a dine-in order directly from a scanned QR table (`qr_token` + `items`) |
+| `/public/orders/{orderNumber}` | `GET` | Track a placed customer QR order's live kitchen status by `order_number` |
+
+**Example `POST /public/orders` Request:**
+```json
+{
+  "qr_token": "ROS-T04-MAIN",
+  "guest_name": "Alex",
+  "guest_count": 2,
+  "note": "No onions please",
+  "items": [
+    { "menu_item_id": 1, "quantity": 2, "note": "Extra Cheese" }
+  ]
+}
+```
+
+---
+
 ## 5. Restaurant Tables & Dining Sessions API
 
 All endpoints in this section require permission **`manage_tables`** or **`create_orders`**.

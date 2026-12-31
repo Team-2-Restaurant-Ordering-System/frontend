@@ -6,6 +6,8 @@ export const fetchOrders = (params = {}) =>
 export const fetchOrder = (orderId) =>
   api.get(`/orders/${orderId}`);
 
+export const fetchOrderById = fetchOrder;
+
 export const createOrder = (payload) =>
   api.post("/orders", payload);
 
@@ -26,6 +28,5 @@ export const cancelOrder = (orderId, payload) =>
 
 export const fetchOrderCancellations = (params = {}) =>
   api.get(`/orders/cancellations${buildQuery(params)}`);
-
 export const deleteOrder = (orderId) =>
   api.delete(`/orders/${orderId}`);

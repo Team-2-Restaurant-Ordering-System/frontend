@@ -2,11 +2,20 @@
 import { computed, ref } from 'vue'
 import AdminLayout from '../../layouts/AdminLayout.vue'
 import SessionDetailsDrawer from '../../components/ui/SessionDetailsDrawer.vue'
+import QrCodeMatrix from '../../components/QrCodeMatrix.vue'
+import {
+  buildTableScanUrl,
+  defaultBaseOrigin,
+  downloadTableQrPng,
+} from '../../utils/qrCode.js'
 import {
   Armchair,
   CheckCircle2,
   Clock3,
+  Copy,
+  Download,
   Edit3,
+  ExternalLink,
   LayoutGrid,
   List,
   MapPin,
@@ -73,6 +82,39 @@ const seatForm = ref({
 
 // Session Drawer state
 const activeDrawerSessionId = ref(null)
+const qrPreviewTable = ref(null)
+const qrOrigin = ref(defaultBaseOrigin())
+const qrModalScanUrl = computed(() =>
+  qrPreviewTable.value ? buildTableScanUrl(qrPreviewTable.value.qrCode, qrOrigin.value) : ''
+)
+
+function openQrPreview(table) {
+  qrPreviewTable.value = table
+}
+
+async function copyQrModalLink() {
+  if (!qrModalScanUrl.value) return
+  try {
+    await navigator.clipboard.writeText(qrModalScanUrl.value)
+    showToast(`Copied QR link for ${qrPreviewTable.value.code}`)
+  } catch {
+    showToast(qrModalScanUrl.value)
+  }
+}
+
+async function downloadModalQr() {
+  if (!qrPreviewTable.value) return
+  await downloadTableQrPng(
+    {
+      table_number: qrPreviewTable.value.code,
+      name: qrPreviewTable.value.name,
+      zone: qrPreviewTable.value.zone,
+      qr_token: qrPreviewTable.value.qrCode,
+    },
+    qrModalScanUrl.value
+  )
+  showToast(`Downloaded PNG QR for ${qrPreviewTable.value.code}`)
+}
 const activeDrawerSession = computed(() => {
   if (!activeDrawerSessionId.value) return null
   return (
@@ -263,6 +305,13 @@ function sessionTotal(session) {
 
       <div class="flex flex-wrap items-center gap-2.5">
         <router-link
+          to="/qr-codes"
+          class="btn-3d-secondary"
+        >
+          <QrCode :size="14" class="text-emerald-700" />
+          Print QR Codes
+        </router-link>
+        <router-link
           to="/admin/sessions"
           class="btn-3d-secondary"
         >
@@ -443,10 +492,15 @@ function sessionTotal(session) {
               <Users :size="13" class="text-slate-400" />
               {{ table.capacity }} seats
             </span>
-            <span class="inline-flex items-center gap-1 font-mono text-[11px] text-slate-400">
+            <button
+              type="button"
+              class="inline-flex items-center gap-1 rounded-md border border-slate-200 bg-slate-50 px-2 py-0.5 font-mono text-[11px] font-semibold text-slate-600 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+              title="Generate scannable QR code"
+              @click="openQrPreview(table)"
+            >
               <QrCode :size="12" />
               {{ table.qrCode }}
-            </span>
+            </button>
           </div>
 
           <!-- Active Session Callout (if Occupied) -->
@@ -608,6 +662,14 @@ function sessionTotal(session) {
                     @click="openSeatModal(table)"
                   >
                     Seat
+                  </button>
+                  <button
+                    type="button"
+                    class="grid size-7 place-items-center rounded-md text-slate-500 hover:bg-emerald-50 hover:text-emerald-700"
+                    title="View QR Code"
+                    @click="openQrPreview(table)"
+                  >
+                    <QrCode :size="14" />
                   </button>
                   <button
                     type="button"
@@ -871,6 +933,76 @@ function sessionTotal(session) {
             </button>
           </div>
         </form>
+      </div>
+    </div>
+
+    <!-- Table QR Code Generator Modal -->
+    <div
+      v-if="qrPreviewTable"
+      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
+      @click.self="qrPreviewTable = null"
+    >
+      <div class="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl">
+        <div class="flex items-start justify-between gap-3">
+          <div>
+            <span class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
+              {{ qrPreviewTable.zone }} · {{ qrPreviewTable.capacity }} Seats
+            </span>
+            <h2 class="mt-0.5 text-lg font-bold text-slate-900">
+              Table {{ qrPreviewTable.code }} QR Pass
+            </h2>
+            <p class="text-xs text-slate-500">{{ qrPreviewTable.name }}</p>
+          </div>
+          <button
+            type="button"
+            class="grid size-8 place-items-center rounded-lg text-slate-400 hover:bg-slate-100"
+            @click="qrPreviewTable = null"
+          >
+            <X :size="18" />
+          </button>
+        </div>
+
+        <div class="mt-5 flex flex-col items-center rounded-2xl border border-slate-200/70 bg-[#EAF3EC] p-5 text-center">
+          <QrCodeMatrix
+            :value="qrModalScanUrl"
+            :size="200"
+            :label="`QR Code for Table ${qrPreviewTable.code}`"
+          />
+          <p class="mt-3 font-mono text-xs font-bold text-slate-900">{{ qrPreviewTable.qrCode }}</p>
+          <p class="mt-1 max-w-full truncate font-mono text-[10px] text-slate-500">{{ qrModalScanUrl }}</p>
+        </div>
+
+        <label class="mt-4 block text-[11px] font-semibold text-slate-600">
+          Scan Host URL (use LAN IP for phone scanning)
+          <input
+            v-model="qrOrigin"
+            type="url"
+            class="mt-1 w-full rounded-lg border border-slate-200 px-3 py-1.5 text-xs text-slate-800 focus:border-emerald-600 focus:outline-none"
+          />
+        </label>
+
+        <div class="mt-4 flex flex-wrap items-center justify-end gap-2">
+          <button
+            type="button"
+            class="btn-3d-secondary"
+            @click="copyQrModalLink"
+          >
+            <Copy :size="13" /> Copy Link
+          </button>
+          <button
+            type="button"
+            class="btn-3d-secondary"
+            @click="downloadModalQr"
+          >
+            <Download :size="13" /> Download PNG
+          </button>
+          <router-link
+            :to="`/qr/${encodeURIComponent(qrPreviewTable.qrCode)}`"
+            class="btn-3d-primary"
+          >
+            <ExternalLink :size="13" /> Open Menu
+          </router-link>
+        </div>
       </div>
     </div>
 

@@ -1,18 +1,20 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
-import { CheckCircle2, ChevronDown, Clock3, Search, XCircle } from '@lucide/vue'
+import { CheckCircle2, ChevronDown, Clock3, RefreshCw, Search, XCircle } from '@lucide/vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
+import { fetchOrders } from '../../services/order.js'
+import {
+  computeElapsedMinutes,
+  extractOrdersList,
+  resolveOrderCompletionAt,
+  resolveOrderStation,
+  resolveOrderTableLabel,
+} from '../../utils/kitchenOrders.js'
 
-const history = [
-  { id: 1093, table: 4, server: 'Maya', station: 'Hot Line / Grill', items: ['Roasted Chicken Supreme ×2', 'Caesar Salad ×1'], prepMinutes: 12, status: 'Completed', completedAt: new Date(Date.now() - 3 * 60_000).toISOString() },
-  { id: 1090, table: 9, server: 'Marcus', station: 'Sauté & Pasta', items: ['Truffle Tagliatelle ×2', 'Burrata Salad ×1'], prepMinutes: 14, status: 'Completed', completedAt: new Date(Date.now() - 18 * 60_000).toISOString() },
-  { id: 1089, table: 2, server: 'Elena', station: 'Dessert & Bar', items: ['Espresso ×2', 'Chocolate Tart ×1'], prepMinutes: 8, status: 'Completed', completedAt: new Date(Date.now() - 34 * 60_000).toISOString() },
-  { id: 1087, table: 18, server: 'Carlos', station: 'Hot Line / Grill', items: ['Wagyu Burger ×2', 'Fries ×2'], prepMinutes: 17, status: 'Completed', completedAt: new Date(Date.now() - 52 * 60_000).toISOString() },
-  { id: 1086, table: 7, server: 'Maya', station: 'Garde Manger', items: ['Seasonal Greens ×1'], prepMinutes: 11, status: 'Completed', completedAt: new Date(Date.now() - 82 * 60_000).toISOString() },
-  { id: 1083, table: 15, server: 'Elena', station: 'Sauté & Pasta', items: ['Mushroom Risotto ×2'], prepMinutes: 19, status: 'Cancelled', completedAt: new Date(Date.now() - 110 * 60_000).toISOString() },
-  { id: 1081, table: 3, server: 'Marcus', station: 'Hot Line / Grill', items: ['Pan-Seared Salmon ×1'], prepMinutes: 13, status: 'Completed', completedAt: new Date(Date.now() - 26 * 60 * 60_000).toISOString() },
-]
+const history = ref([])
+const loading = ref(true)
+const error = ref('')
 
 const searchQuery = ref('')
 const statusFilter = ref('All statuses')
@@ -21,9 +23,51 @@ const selectedOrder = ref(null)
 const statusOptions = ['All statuses', 'Completed', 'Cancelled']
 const dateOptions = ['Today', 'All dates']
 
+const mapHistoryOrder = (order) => {
+  const completedAt = resolveOrderCompletionAt(order)
+  const elapsedMinutes = computeElapsedMinutes(order.created_at, completedAt)
+  const items = (order.items || []).map((entry) => {
+    const menuItem = entry.menuItem || entry.menu_item || entry
+    const quantity = entry.quantity ?? entry.qty ?? 1
+    const note = entry.note ? ` (${entry.note})` : ''
+    return `${menuItem.name || 'Menu item'} ×${quantity}${note}`
+  })
+  const status = String(order.status).toLowerCase() === 'cancelled' ? 'Cancelled' : 'Completed'
+
+  return {
+    id: order.order_number || order.id,
+    numericId: order.id,
+    table: resolveOrderTableLabel(order),
+    server: order.user?.name || (order.session ? 'QR Guest' : 'Unassigned'),
+    station: resolveOrderStation(order, 'detailed'),
+    items,
+    prepMinutes: elapsedMinutes,
+    status,
+    completedAt,
+  }
+}
+
+async function loadHistory() {
+  loading.value = true
+  error.value = ''
+  try {
+    const response = await fetchOrders({ per_page: 100 })
+    const orderList = extractOrdersList(response)
+    history.value = orderList
+      .filter((order) => ['completed', 'cancelled'].includes(String(order.status).toLowerCase()))
+      .map(mapHistoryOrder)
+  } catch (err) {
+    error.value = err.message || 'Unable to load order history.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(loadHistory)
+
 const filteredHistory = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
-  return history.filter((order) => {
+  return history.value.filter((order) => {
     const matchesStatus = statusFilter.value === 'All statuses' || order.status === statusFilter.value
     const matchesDate = dateFilter.value === 'All dates'
       || new Date(order.completedAt).toDateString() === new Date().toDateString()
@@ -34,9 +78,9 @@ const filteredHistory = computed(() => {
   })
 })
 
-const completedCount = computed(() => history.filter((order) => order.status === 'Completed').length)
+const completedCount = computed(() => history.value.filter((order) => order.status === 'Completed').length)
 const averagePrepTime = computed(() => {
-  const completed = history.filter((order) => order.status === 'Completed')
+  const completed = history.value.filter((order) => order.status === 'Completed')
   if (!completed.length) return '—'
   return `${(completed.reduce((sum, order) => sum + order.prepMinutes, 0) / completed.length).toFixed(1)} min`
 })
@@ -59,15 +103,28 @@ function formatTime(value) {
         <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">Order History</h1>
         <p class="mt-1 text-xs text-slate-500">Review recently completed and cancelled kitchen tickets.</p>
       </div>
-      <RouterLink to="/kitchen" class="inline-flex items-center gap-2 self-start rounded-lg bg-emerald-950 px-3.5 py-2.5 text-xs font-semibold text-white no-underline hover:bg-emerald-900 sm:self-auto">
-        <Clock3 :size="14" />Back to Kitchen Display
-      </RouterLink>
+      <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
+        <button type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" :disabled="loading" @click="loadHistory">
+          <RefreshCw :size="14" :class="loading ? 'animate-spin' : ''" /> Refresh
+        </button>
+        <RouterLink to="/kitchen" class="inline-flex items-center gap-2 rounded-lg bg-emerald-950 px-3.5 py-2.5 text-xs font-semibold text-white no-underline hover:bg-emerald-900">
+          <Clock3 :size="14" />Back to Kitchen Display
+        </RouterLink>
+      </div>
     </section>
+
+    <p v-if="error" role="alert" class="mb-5 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+      {{ error }}
+    </p>
+    <p v-if="loading" role="status" aria-live="polite" class="mb-5 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+      <span aria-hidden="true" class="size-3.5 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent"></span>
+      Loading order history…
+    </p>
 
     <section class="mb-5 grid gap-3 sm:grid-cols-3" aria-label="Order history summary">
       <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs font-medium text-slate-500">Completed tickets</p><p class="mt-2 text-2xl font-bold text-emerald-700">{{ completedCount }}</p></article>
       <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs font-medium text-slate-500">Average prep time</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ averagePrepTime }}</p></article>
-      <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs font-medium text-slate-500">Cancelled tickets</p><p class="mt-2 text-2xl font-bold text-rose-600">{{ history.filter((order) => order.status === 'Cancelled').length }}</p></article>
+      <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm"><p class="text-xs font-medium text-slate-500">Cancelled tickets</p><p class="mt-2 text-2xl font-bold text-slate-800">{{ history.filter((order) => order.status === 'Cancelled').length }}</p></article>
     </section>
 
     <section class="overflow-hidden rounded-xl border border-slate-200 bg-white shadow-sm">
@@ -106,7 +163,7 @@ function formatTime(value) {
               <td class="px-4 py-3"><span class="inline-flex items-center gap-1 rounded-full px-2 py-1 text-[9px] font-semibold" :class="order.status === 'Completed' ? 'bg-emerald-50 text-emerald-700' : 'bg-rose-50 text-rose-700'"><CheckCircle2 v-if="order.status === 'Completed'" :size="11" /><XCircle v-else :size="11" />{{ order.status }}</span></td>
               <td class="px-4 py-3"><button type="button" class="font-semibold text-emerald-800 hover:underline" :aria-expanded="selectedOrder?.id === order.id" @click="selectedOrder = selectedOrder?.id === order.id ? null : order">Details</button></td>
             </tr>
-            <tr v-if="filteredHistory.length === 0"><td colspan="7" class="px-5 py-12 text-center text-xs text-slate-500">No tickets match these filters.</td></tr>
+            <tr v-if="!loading && !error && filteredHistory.length === 0"><td colspan="7" class="px-5 py-12 text-center text-xs text-slate-500">No tickets match these filters.</td></tr>
           </tbody>
         </table>
       </div>

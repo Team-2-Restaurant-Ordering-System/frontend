@@ -10,6 +10,7 @@
   },
   "dependencies": {
     "@lucide/vue": "^1.80.0",
+    "qrcode": "^1.5.4",
     "vue": "^3.5.44",
     "vue-router": "^5.5.1"
   },

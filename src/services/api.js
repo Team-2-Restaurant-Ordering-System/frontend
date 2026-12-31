@@ -1,5 +1,13 @@
 const API_URL = import.meta.env?.VITE_API_URL || '/api'
 
+export function buildQuery(params = {}) {
+  const clean = Object.fromEntries(
+    Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '')
+  )
+  const query = new URLSearchParams(clean).toString()
+  return query ? `?${query}` : ''
+}
+
 export async function apiRequest(path, options = {}) {
   const token = localStorage.getItem('token')
   const headers = {
@@ -35,15 +43,6 @@ export async function apiRequest(path, options = {}) {
   }
 
   return data
-}
-
-export function buildQuery(params = {}) {
-  const query = new URLSearchParams(
-    Object.fromEntries(
-      Object.entries(params).filter(([, value]) => value !== undefined && value !== null && value !== '')
-    )
-  ).toString()
-  return query ? `?${query}` : ''
 }
 
 export const api = {

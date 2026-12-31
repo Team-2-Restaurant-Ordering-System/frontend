@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import { CheckCircle2, ChefHat, Save, UserRound } from '@lucide/vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
+import { useAuth } from '../../composables/useAuth.js'
 
 const storageKey = 'culinaryos.kitchen.profile'
 const defaults = {
@@ -17,6 +18,7 @@ const profile = ref({ ...defaults })
 const saved = ref(false)
 const loadError = ref('')
 const saveError = ref('')
+const { fetchUser } = useAuth()
 
 function loadProfile() {
   try {
@@ -61,7 +63,24 @@ function saveProfile() {
   }
 }
 
-onMounted(() => { profile.value = loadProfile() })
+onMounted(async () => {
+  const localProfile = loadProfile()
+  profile.value = localProfile
+
+  try {
+    const user = await fetchUser(true)
+    if (user) {
+      profile.value = {
+        ...localProfile,
+        fullName: user.name || localProfile.fullName,
+        email: user.email || localProfile.email,
+        phone: user.phone || localProfile.phone,
+      }
+    }
+  } catch {
+    loadError.value = 'The account profile could not be loaded from the API.'
+  }
+})
 </script>
 
 <template>

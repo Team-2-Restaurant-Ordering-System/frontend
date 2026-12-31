@@ -13,7 +13,7 @@ const showHeader = computed(
     !route.path.startsWith('/waiter') &&
     !route.path.startsWith('/cashier') &&
     !route.path.startsWith('/kitchen') &&
-    !['/login', '/register', '/reset-password'].includes(route.path)
+    !['/login', '/register', '/reset-password', '/home', '/preview', '/qr-codes'].includes(route.path)
 )
 
 // Checked again every time the page changes
@@ -30,7 +30,7 @@ const activeClass = '!bg-emerald-50 !text-emerald-800'
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50/70 font-sans text-slate-800 antialiased selection:bg-emerald-600 selection:text-white">
+  <div class="min-h-screen w-full overflow-x-clip bg-slate-50/70 font-sans text-slate-800 antialiased selection:bg-emerald-600 selection:text-white">
     <!-- Clean Public Navigation Header -->
     <header v-if="showHeader" class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md shadow-xs">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
