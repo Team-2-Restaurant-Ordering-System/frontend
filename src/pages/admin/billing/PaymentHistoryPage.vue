@@ -1,11 +1,12 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Search } from '@lucide/vue'
 import AdminLayout from '../../../components/admin/AdminLayout.vue'
 import { METHOD_LABELS, useBillingStore } from '../../../composables/useBillingStore'
 import { formatDateTime, formatMoney } from '../../../utils/format'
 
 const store = useBillingStore()
+onMounted(() => store.refresh())
 const search = ref('')
 const methodFilter = ref('all')
 
@@ -26,6 +27,8 @@ const rows = computed(() => {
       <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Payment History</h1>
       <p class="mt-1 text-xs text-slate-500">Every payment taken at the register, including split-check payments.</p>
     </section>
+
+    <p v-if="store.error.value" role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{{ store.error.value }}</p>
 
     <section class="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
       <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">
@@ -60,7 +63,7 @@ const rows = computed(() => {
               <td class="px-3"><router-link :to="`/admin/billing/receipts/${p.receiptId}`" class="font-semibold text-emerald-800 hover:underline">#{{ p.receiptId }}</router-link></td>
               <td class="whitespace-nowrap px-3 text-slate-700">{{ p.table }}</td>
               <td class="whitespace-nowrap px-3 text-slate-500">{{ p.server }}</td>
-              <td class="whitespace-nowrap px-3 text-slate-700">{{ METHOD_LABELS[p.method] }}</td>
+              <td class="whitespace-nowrap px-3 text-slate-700">{{ METHOD_LABELS[p.method] || p.method }}</td>
               <td class="whitespace-nowrap px-3 text-right font-bold text-slate-900">{{ formatMoney(p.amount) }}</td>
               <td class="whitespace-nowrap py-3 pl-3 pr-5 text-right text-slate-600">{{ formatMoney(p.tip) }}</td>
             </tr>

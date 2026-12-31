@@ -4,6 +4,7 @@ import { RouterLink, useRouter } from 'vue-router'
 import KitchenBrand from './KitchenBrand.vue'
 import Notifications from '../../pages/admin/Dashbord/Notifications.vue'
 import { useAuth } from '../../composables/useAuth'
+import { getServicePeriodLabel } from '../../utils/servicePeriod'
 import {
   ChefHat,
   ChevronRight,
@@ -25,6 +26,7 @@ defineProps({
 
 const router = useRouter()
 const { user, roleName, logout } = useAuth()
+const serviceLabel = computed(() => `${getServicePeriodLabel(now.value)} Active`)
 const mobileOpen = ref(false)
 const now = ref(new Date())
 
@@ -79,10 +81,10 @@ const accountItems = [
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <div class="min-h-screen bg-[#EFEAD8] font-sans text-[#1D3B30] antialiased">
     <!-- Desktop Sidebar -->
-    <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-slate-200 bg-white lg:flex">
-      <div class="flex h-16 items-center border-b border-slate-100 px-5">
+    <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-[#DFD7C1] bg-[#FAF7EE] lg:flex">
+      <div class="flex h-16 items-center border-b border-[#E8E1CC] px-5">
         <KitchenBrand to="/kitchen" class="w-full" />
       </div>
 
@@ -136,23 +138,23 @@ const accountItems = [
         </div>
       </nav>
 
-      <div class="border-t border-slate-100 p-3">
-        <div class="rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5">
-          <div class="flex items-center justify-between text-xs font-semibold text-slate-700">
-            <span>Pass Terminals</span>
-            <span class="inline-flex items-center gap-1.5 text-emerald-700">
-              <span class="size-2 rounded-full bg-emerald-500"></span> 8/8 Online
+      <div class="border-t border-[#E8E1CC] p-3">
+        <div class="rounded-xl border border-[#DFD7C1] bg-[#EFEAD8]/70 px-3.5 py-2.5">
+          <div class="flex items-center justify-between text-xs font-semibold text-[#1D4D3E]">
+            <span>Kitchen Sync</span>
+            <span class="inline-flex items-center gap-1.5 text-[#1D4D3E]">
+              <span class="size-2 rounded-full bg-[#1D4D3E]"></span> Connected
             </span>
           </div>
-          <p class="mt-0.5 text-[11px] text-slate-400">Line Synced • Active</p>
+          <p class="mt-0.5 text-[11px] text-[#6B7A72]">Line Synced • Active</p>
         </div>
       </div>
     </aside>
 
     <!-- Mobile Drawer -->
     <div v-if="mobileOpen" class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden" @click="mobileOpen = false"></div>
-    <aside v-if="mobileOpen" class="fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-slate-200 bg-white p-3 lg:hidden">
-      <div class="mb-4 flex items-center justify-between border-b border-slate-100 px-2 pb-3">
+    <aside v-if="mobileOpen" class="fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-[#DFD7C1] bg-[#FAF7EE] p-3 lg:hidden">
+      <div class="mb-4 flex items-center justify-between border-b border-[#E8E1CC] px-2 pb-3">
         <KitchenBrand to="/kitchen" class="flex-1" />
         <button type="button" aria-label="Close navigation" class="ml-2 grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" @click="mobileOpen = false">
           <X :size="16" />
@@ -182,32 +184,32 @@ const accountItems = [
 
     <!-- Main Column -->
     <div class="lg:pl-60">
-      <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 sm:px-6">
+      <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#DFD7C1] bg-[#FAF7EE]/95 px-4 backdrop-blur-md sm:px-6">
         <div class="flex min-w-0 items-center gap-2 text-xs">
           <button
             type="button"
             aria-label="Open navigation"
-            class="grid size-9 place-items-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 lg:hidden"
+            class="grid size-9 place-items-center rounded-lg border border-[#DFD7C1] bg-white/80 text-[#1D4D3E] hover:bg-[#EFEAD8] lg:hidden"
             @click="mobileOpen = true"
           >
             <Menu :size="17" />
           </button>
-          <span class="hidden text-slate-400 sm:inline">Kitchen Operations</span>
-          <ChevronRight :size="14" class="hidden text-slate-400 sm:block" />
-          <span class="truncate font-semibold text-slate-800">{{ pageTitle }}</span>
-          <span class="ml-2 hidden items-center gap-1.5 rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-800 md:inline-flex">
-            <span class="size-1.5 rounded-full bg-emerald-600"></span> Lunch Service Active
+          <span class="hidden text-[#6B7A72] sm:inline">Kitchen Operations</span>
+          <ChevronRight :size="14" class="hidden text-[#6B7A72] sm:block" />
+          <span class="truncate font-semibold text-[#1D4D3E]">{{ pageTitle }}</span>
+          <span class="ml-2 hidden items-center gap-1.5 rounded-full border border-[#E5C965] bg-[#FDF5D7] px-2.5 py-1 text-[11px] font-semibold text-[#1D4D3E] md:inline-flex">
+            <span class="size-1.5 rounded-full bg-[#1D4D3E]"></span> {{ serviceLabel }}
           </span>
         </div>
 
         <div class="flex items-center gap-3 sm:gap-4">
-          <span class="hidden items-center gap-1.5 text-xs font-medium text-slate-500 sm:flex">
+          <span class="hidden items-center gap-1.5 text-xs font-medium text-[#5A6B62] sm:flex">
             <Clock3 :size="14" /> {{ timeLabel }}
           </span>
           <Notifications />
-          <div class="hidden h-6 w-px bg-slate-200 sm:block"></div>
+          <div class="hidden h-6 w-px bg-[#DFD7C1] sm:block"></div>
           <div class="flex items-center gap-2.5">
-            <div class="grid size-8 place-items-center rounded-full bg-emerald-800 text-xs font-bold text-white">
+            <div class="grid size-8 place-items-center rounded-full bg-[#1D4D3E] text-xs font-bold text-[#F2C94C]">
               {{ userInitials }}
             </div>
             <div class="hidden sm:block">

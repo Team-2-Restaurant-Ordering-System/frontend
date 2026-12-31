@@ -93,24 +93,24 @@ onMounted(async () => {
 </script>
 
 <template>
-  <div class="min-h-screen w-full overflow-x-clip bg-[#F6F8F6] px-4 py-6 font-sans text-slate-900 sm:px-6 sm:py-8">
+  <div class="min-h-screen w-full overflow-x-clip bg-[#EFEAD8] px-4 py-6 font-sans text-[#1D3B30] sm:px-6 sm:py-8">
     <div class="mx-auto w-full max-w-4xl">
       <!-- Top Controls Bar (hidden when printing) -->
       <div class="mb-6 flex flex-wrap items-center justify-between gap-3 print:hidden">
         <button
           type="button"
-          class="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition hover:bg-emerald-50 hover:text-emerald-800"
+          class="inline-flex items-center gap-2 rounded-full border border-[#DFD7C1] bg-[#FAF7EE] px-4 py-2 text-xs font-semibold text-[#1D4D3E] shadow-2xs transition hover:bg-white"
           @click="router.push('/home')"
         >
           <ArrowLeft :size="15" /> Back to Menu
         </button>
 
         <div class="flex flex-wrap items-center gap-2">
-          <div class="flex rounded-full border border-slate-200/80 bg-white p-1 shadow-[0_2px_10px_rgba(15,23,42,0.04)]">
+          <div class="flex rounded-full border border-[#DFD7C1] bg-[#FAF7EE] p-1 shadow-2xs">
             <button
               type="button"
               class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
-              :class="filterMode === 'featured' ? 'bg-emerald-800 text-white' : 'text-slate-600 hover:text-slate-900'"
+              :class="filterMode === 'featured' ? 'bg-[#1D4D3E] text-[#FAF7EE]' : 'text-[#4E5D55] hover:text-[#1D4D3E]'"
               @click="filterMode = 'featured'"
             >
               Table 01 &amp; 02
@@ -118,7 +118,7 @@ onMounted(async () => {
             <button
               type="button"
               class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
-              :class="filterMode === 'all' ? 'bg-emerald-800 text-white' : 'text-slate-600 hover:text-slate-900'"
+              :class="filterMode === 'all' ? 'bg-[#1D4D3E] text-[#FAF7EE]' : 'text-[#4E5D55] hover:text-[#1D4D3E]'"
               @click="filterMode = 'all'"
             >
               All Tables ({{ tables.length }})
@@ -127,7 +127,7 @@ onMounted(async () => {
 
           <button
             type="button"
-            class="inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-4 py-2 text-xs font-semibold text-white transition hover:bg-emerald-900"
+            class="inline-flex items-center gap-1.5 rounded-full bg-[#1D4D3E] px-4 py-2 text-xs font-semibold text-[#FAF7EE] transition hover:bg-[#14372C]"
             @click="printSheet"
           >
             <Printer :size="14" /> Print Cards
@@ -136,34 +136,34 @@ onMounted(async () => {
       </div>
 
       <!-- Heading & Scan Host Config -->
-      <header class="mb-6 rounded-[28px] border border-slate-200/70 bg-white p-5 shadow-[0_4px_18px_rgba(15,23,42,0.04)] sm:p-6 print:hidden">
+      <header class="mb-6 rounded-[28px] border border-[#DFD7C1] bg-[#FAF7EE] p-5 shadow-2xs sm:p-6 print:hidden">
         <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div>
-            <div class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-[11px] font-bold text-emerald-800 ring-1 ring-emerald-200/70">
+            <div class="inline-flex items-center gap-1.5 rounded-full bg-[#F2C94C]/40 px-3 py-1 text-[11px] font-bold text-[#1D4D3E]">
               <QrCode :size="12" /> Scannable Dine-In QR Generator
             </div>
-            <h1 class="mt-2.5 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+            <h1 class="mt-2.5 text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">
               Table QR Tent Cards
             </h1>
-            <p class="mt-1 text-xs text-slate-500">
-              Scan with your phone camera or print cleanly. Links automatically open the table menu at <code class="font-mono text-emerald-800">/qr/&lt;token&gt;</code>.
+            <p class="mt-1 text-xs text-[#5A6B62]">
+              Scan with your phone camera or print cleanly. Links automatically open the table menu at <code class="font-mono text-[#1D4D3E]">/qr/&lt;token&gt;</code>.
             </p>
           </div>
 
           <div class="w-full sm:w-80">
-            <label class="block text-[11px] font-semibold text-slate-500">
+            <label class="block text-[11px] font-semibold text-[#5A6B62]">
               QR Scan Host URL (set your LAN IP for real phones)
               <div class="mt-1.5 flex items-center gap-1.5">
                 <input
                   v-model="baseOrigin"
                   type="url"
                   placeholder="http://192.168.1.4:5173"
-                  class="min-w-0 flex-1 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
+                  class="min-w-0 flex-1 rounded-full border border-[#DFD7C1] bg-white px-3.5 py-2 text-xs text-[#1D4D3E] focus:border-[#1D4D3E] focus:outline-none"
                 />
                 <button
                   type="button"
                   title="Use current browser URL"
-                  class="grid size-8 shrink-0 place-items-center rounded-full bg-slate-100 text-slate-700 hover:bg-emerald-50 hover:text-emerald-800"
+                  class="grid size-8 shrink-0 place-items-center rounded-full bg-[#EFEAD8] text-[#1D4D3E] hover:bg-[#F2C94C]/45"
                   @click="resetOrigin"
                 >
                   <RefreshCw :size="13" />
@@ -179,8 +179,8 @@ onMounted(async () => {
         <article
           v-for="(table, idx) in displayedTables"
           :key="table.id || table.qr_token"
-          class="flex flex-col items-center rounded-[28px] border border-slate-200/60 p-6 text-center shadow-[0_6px_22px_rgba(15,23,42,0.04)] break-inside-avoid print:border print:border-slate-200 print:shadow-none"
-          :class="idx % 2 === 0 ? 'bg-[#EAF3EC]' : 'bg-[#F1F5F3]'"
+          class="flex flex-col items-center rounded-[28px] border border-[#DFD7C1] p-6 text-center shadow-2xs break-inside-avoid print:border print:border-slate-200 print:shadow-none"
+          :class="idx % 2 === 0 ? 'bg-[#FAF7EE]' : 'bg-[#FDF4D1]'"
         >
           <span class="rounded-full bg-white/95 px-3 py-1 text-[11px] font-bold uppercase tracking-wider text-emerald-800 shadow-2xs">
             {{ table.zone || 'Main Dining' }} · {{ table.capacity || 4 }} Seats

@@ -2,11 +2,12 @@
 import { computed } from 'vue'
 import { ReceiptText, RefreshCw } from '@lucide/vue'
 import { useBillingStore } from '../../../composables/useBillingStore'
-import { useToast } from '../../../composables/useToast'
+import { useAuth } from '../../../composables/useAuth'
 import { formatMoney, formatTime } from '../../../utils/format'
 
 const store = useBillingStore()
-const toast = useToast()
+const { user } = useAuth()
+const operatorName = computed(() => user.value?.name || 'Cashier')
 
 const rows = computed(() =>
   [...store.state.receipts].sort((a, b) => new Date(b.paidAt) - new Date(a.paidAt)).slice(0, 5),
@@ -20,13 +21,13 @@ const rows = computed(() =>
         <ReceiptText :size="22" class="mt-0.5 text-slate-700" />
         <div>
           <h2 class="text-base font-bold text-slate-900">Recent Settlement Audit Log</h2>
-          <p class="text-xs text-slate-500">Last 5 settled dining checks for Sarah T. (Shift #9102)</p>
+          <p class="text-xs text-slate-500">Latest settled payments for {{ operatorName }}</p>
         </div>
       </div>
       <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
         Live sync active
-        <button type="button" class="grid size-7 place-items-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200" aria-label="Refresh" @click="toast.show('Audit log up to date')">
-          <RefreshCw :size="13" />
+        <button type="button" class="grid size-7 place-items-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200" aria-label="Refresh" @click="store.refresh()">
+          <RefreshCw :size="13" :class="store.loading.value ? 'animate-spin' : ''" />
         </button>
       </div>
     </div>
@@ -38,7 +39,7 @@ const rows = computed(() =>
             <th class="py-2.5 pr-3">Time</th>
             <th class="px-3 py-2.5">Receipt</th>
             <th class="px-3 py-2.5">Table</th>
-            <th class="px-3 py-2.5">Server</th>
+            <th class="px-3 py-2.5">Staff</th>
             <th class="px-3 py-2.5">Payment</th>
             <th class="px-3 py-2.5 text-right">Subtotal</th>
             <th class="px-3 py-2.5 text-right">Tip</th>
@@ -58,12 +59,12 @@ const rows = computed(() =>
             <td class="whitespace-nowrap px-3 text-right font-bold text-slate-900">{{ formatMoney(r.grandTotal) }}</td>
             <td class="py-3.5 pl-3 text-center">
               <router-link :to="`/admin/billing/receipts/${r.id}`" class="inline-grid size-7 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" :aria-label="`Open receipt ${r.id}`">
-                <ReceiptText :size="15" />
+                <ReceiptText :size="14" />
               </router-link>
             </td>
           </tr>
           <tr v-if="rows.length === 0">
-            <td colspan="9" class="py-10 text-center text-slate-400">No settlements yet this shift.</td>
+            <td colspan="9" class="py-10 text-center text-slate-400">No settled payments yet.</td>
           </tr>
         </tbody>
       </table>

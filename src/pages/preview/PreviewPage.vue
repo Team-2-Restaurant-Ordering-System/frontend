@@ -96,12 +96,12 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <div class="min-h-screen w-full overflow-x-clip bg-[#F6F8F6] px-4 py-6 font-sans text-slate-900 sm:px-6 sm:py-8">
+  <div class="min-h-screen w-full overflow-x-clip bg-[#EFEAD8] px-4 py-6 font-sans text-[#1D3B30] sm:px-6 sm:py-8">
     <div class="mx-auto w-full max-w-2xl">
       <div class="mb-6 flex items-center justify-between gap-3">
         <router-link
           :to="backMenuLink"
-          class="inline-flex items-center gap-2 rounded-full border border-slate-200/80 bg-white px-4 py-2 text-xs font-semibold text-slate-800 shadow-[0_2px_10px_rgba(15,23,42,0.04)] transition hover:bg-emerald-50 hover:text-emerald-800"
+          class="inline-flex items-center gap-2 rounded-full border border-[#DFD7C1] bg-[#FAF7EE] px-4 py-2 text-xs font-semibold text-[#1D4D3E] shadow-2xs transition hover:bg-white"
         >
           <ArrowLeft :size="15" /> Back to Menu
         </router-link>
@@ -109,7 +109,7 @@ onUnmounted(() => {
         <button
           v-if="order"
           type="button"
-          class="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3.5 py-2 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200/70 transition hover:bg-emerald-100"
+          class="inline-flex items-center gap-1.5 rounded-full bg-[#F2C94C] px-3.5 py-2 text-xs font-bold text-[#1D4D3E] shadow-2xs transition hover:bg-[#eab92e]"
           @click="loadOrder(order.order_number)"
         >
           <RefreshCw :size="13" /> Refresh Status
@@ -118,24 +118,24 @@ onUnmounted(() => {
 
       <form class="mb-6 flex w-full min-w-0 gap-2" @submit.prevent="loadOrder(orderNumberInput)">
         <div class="relative min-w-0 flex-1">
-          <Search :size="16" class="absolute left-4 top-1/2 -translate-y-1/2 text-slate-400" />
+          <Search :size="16" class="absolute left-4 top-1/2 -translate-y-1/2 text-[#5E6E66]" />
           <input
             v-model="orderNumberInput"
             type="text"
             placeholder="Order number (e.g. ORD-...)"
-            class="w-full min-w-0 rounded-full border border-slate-200/80 bg-white py-3 pl-10 pr-4 text-xs font-medium text-slate-900 placeholder:text-slate-400 shadow-[0_2px_10px_rgba(15,23,42,0.03)] focus:border-emerald-700 focus:outline-none"
+            class="w-full min-w-0 rounded-full border border-[#DFD7C1] bg-[#FAF7EE] py-3 pl-10 pr-4 text-xs font-medium text-[#1D4D3E] placeholder:text-[#6B7A72] shadow-2xs focus:border-[#1D4D3E] focus:bg-white focus:outline-none"
           />
         </div>
         <button
           type="submit"
           :disabled="loading || !orderNumberInput.trim()"
-          class="shrink-0 rounded-full bg-emerald-800 px-5 py-3 text-xs font-semibold text-white transition hover:bg-emerald-900 disabled:opacity-50"
+          class="shrink-0 rounded-full bg-[#1D4D3E] px-5 py-3 text-xs font-semibold text-[#FAF7EE] transition hover:bg-[#14372C] disabled:opacity-50"
         >
           Track
         </button>
       </form>
 
-      <div v-if="loading" class="rounded-[28px] border border-slate-200/70 bg-white p-12 text-center text-sm text-slate-500">
+      <div v-if="loading" class="rounded-[28px] border border-[#DFD7C1] bg-[#FAF7EE] p-12 text-center text-sm text-[#5A6B62]">
         Checking kitchen status...
       </div>
 
@@ -143,18 +143,18 @@ onUnmounted(() => {
         {{ error }}
       </div>
 
-      <div v-else-if="!order" class="rounded-[28px] border border-slate-200/70 bg-white p-12 text-center shadow-[0_2px_12px_rgba(15,23,42,0.03)]">
-        <div class="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-800">
+      <div v-else-if="!order" class="rounded-[28px] border border-[#DFD7C1] bg-[#FAF7EE] p-12 text-center shadow-2xs">
+        <div class="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-[#F2C94C]/35 text-[#1D4D3E]">
           <ChefHat :size="26" />
         </div>
-        <h1 class="text-base font-bold text-slate-900">Track Your QR Order</h1>
-        <p class="mt-1 text-xs text-slate-500">Place an order from your table QR menu or enter an order number above.</p>
-        <router-link to="/home" class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-emerald-800 px-5 py-2.5 text-xs font-semibold text-white transition hover:bg-emerald-900">
+        <h1 class="text-base font-bold text-[#1D4D3E]">Track Your QR Order</h1>
+        <p class="mt-1 text-xs text-[#5A6B62]">Place an order from your table QR menu or enter an order number above.</p>
+        <router-link to="/home" class="mt-4 inline-flex items-center gap-1.5 rounded-full bg-[#1D4D3E] px-5 py-2.5 text-xs font-semibold text-[#FAF7EE] transition hover:bg-[#14372C]">
           <UtensilsCrossed :size="14" /> Start exploring
         </router-link>
       </div>
 
-      <div v-else class="overflow-hidden rounded-[28px] border border-slate-200/70 bg-white p-6 shadow-[0_2px_14px_rgba(15,23,42,0.04)]">
+      <div v-else class="overflow-hidden rounded-[28px] border border-[#DFD7C1] bg-[#FAF7EE] p-6 shadow-sm">
         <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 pb-5">
           <div>
             <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Live Kitchen Tracker</p>

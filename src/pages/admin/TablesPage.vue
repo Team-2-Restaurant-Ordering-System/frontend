@@ -197,7 +197,7 @@ function openEditModal(table) {
   tableModalOpen.value = true
 }
 
-function saveTable() {
+async function saveTable() {
   const code = tableForm.value.code.trim().toUpperCase()
   if (!code) {
     formError.value = 'Table code is required (e.g. T-09).'
@@ -216,10 +216,18 @@ function saveTable() {
   }
 
   if (editingTableId.value) {
-    updateTable(editingTableId.value, tableForm.value)
+    const updated = await updateTable(editingTableId.value, tableForm.value)
+    if (!updated) {
+      formError.value = 'Unable to update table. Check constraints or active session.'
+      return
+    }
     showToast(`Updated table ${code}`)
   } else {
-    addTable(tableForm.value)
+    const created = await addTable(tableForm.value)
+    if (!created) {
+      formError.value = 'Unable to create table.'
+      return
+    }
     showToast(`Added table ${code}`)
   }
   tableModalOpen.value = false
@@ -229,10 +237,10 @@ function confirmDelete(table) {
   deleteTarget.value = table
 }
 
-function executeDelete() {
+async function executeDelete() {
   if (!deleteTarget.value) return
   const code = deleteTarget.value.code
-  deleteTable(deleteTarget.value.id)
+  await deleteTable(deleteTarget.value.id)
   deleteTarget.value = null
   showToast(`Deleted table ${code}`)
 }
@@ -242,14 +250,14 @@ function openSeatModal(table) {
   seatForm.value = {
     guestName: '',
     guests: Math.min(table.capacity, 2),
-    server: SERVERS[0],
+    server: SERVERS[0] || '',
     notes: ''
   }
 }
 
-function submitSeatGuests() {
+async function submitSeatGuests() {
   if (!seatTargetTable.value) return
-  const session = startSession({
+  const session = await startSession({
     tableId: seatTargetTable.value.id,
     ...seatForm.value
   })
@@ -260,8 +268,8 @@ function submitSeatGuests() {
   }
 }
 
-function handleStatusChange(table, newStatus) {
-  updateTableStatus(table.id, newStatus)
+async function handleStatusChange(table, newStatus) {
+  await updateTableStatus(table.id, newStatus)
   showToast(`${table.code} marked as ${newStatus}`)
 }
 

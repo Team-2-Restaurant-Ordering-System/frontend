@@ -1,14 +1,6 @@
 <script setup>
 import { ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import {
-  Activity,
-  Bell,
-  ChartNoAxesCombined,
-  CircleUser,
-  ShieldCheck,
-  Users
-} from '@lucide/vue'
 import StaffTab from '../../../components/admin/staff/StaffTab.vue'
 import RolesTab from '../../../components/admin/staff/RolesTab.vue'
 import ReportsTab from '../../../components/admin/staff/ReportsTab.vue'
@@ -48,7 +40,7 @@ const {
 const { profile, profileChanged, saveProfile } = useProfile((savedProfile) => {
   addAuditEvent({ actor: savedProfile.name, action: 'Updated admin profile', target: savedProfile.email, category: 'Profile' })
 })
-const { staff, search, statusFilter, filteredStaff, activeStaffCount, addStaff, updateStaff, deleteStaff, toggleStaffStatus } = useStaff()
+const { staff, search, statusFilter, filteredStaff, activeStaffCount, error: staffError, addStaff, updateStaff, deleteStaff, toggleStaffStatus } = useStaff()
 const { roles, permissionNames, togglePermission } = useRoles((role, permission, granted) => {
   addAuditEvent({
     actor: profile.value.name,
@@ -63,24 +55,20 @@ const { reports, exportReport } = useReports((period) => {
 
 const showAddForm = ref(false)
 const formError = ref('')
-const staffForm = ref({ name: '', email: '', role: 'Server', department: 'Floor' })
+const staffForm = ref({ name: '', email: '', password: '', role: 'waiter', department: 'Floor' })
 const showEditForm = ref(false)
 const editFormError = ref('')
 const editingMemberId = ref(null)
-const editForm = ref({ name: '', email: '', role: 'Server', department: 'Floor', status: 'Active' })
+const editForm = ref({ name: '', email: '', role: 'waiter', department: 'Floor', status: 'Active' })
 const confirmDialog = ref(null)
 
 watch(() => route.query.tab, (tab) => {
   activeTab.value = validTabs.includes(tab) ? tab : 'staff'
 })
 
-function selectTab(tab) {
-  activeTab.value = tab
-  router.push({ path: '/admin/staff', query: { tab } })
-}
-
-function submitNewStaff() {
-  const result = addStaff(staffForm.value)
+async function submitNewStaff() {
+  formError.value = ''
+  const result = await addStaff(staffForm.value, roles.value)
   if (result.error) {
     formError.value = result.error
     return
@@ -88,7 +76,7 @@ function submitNewStaff() {
   const member = result.member
   addAuditEvent({ actor: profile.value.name, action: 'Added a staff member', target: member.name, category: 'Staff' })
   addNotification({ title: 'Staff member added', body: `${member.name} was added to the team.`, kind: 'Staff' })
-  staffForm.value = { name: '', email: '', role: 'Server', department: 'Floor' }
+  staffForm.value = { name: '', email: '', password: '', role: 'waiter', department: 'Floor' }
   formError.value = ''
   showAddForm.value = false
 }
@@ -112,8 +100,8 @@ function closeEditForm() {
   editFormError.value = ''
 }
 
-function saveEditedStaff() {
-  const result = updateStaff(editingMemberId.value, editForm.value)
+async function saveEditedStaff() {
+  const result = await updateStaff(editingMemberId.value, editForm.value, roles.value)
   if (result.error) {
     editFormError.value = result.error
     return
@@ -126,10 +114,10 @@ function askConfirm({ title, message, confirmLabel = 'Confirm', tone = 'emerald'
   confirmDialog.value = { title, message, confirmLabel, tone, action }
 }
 
-function runConfirmedAction() {
+async function runConfirmedAction() {
   const action = confirmDialog.value?.action
   confirmDialog.value = null
-  action?.()
+  await action?.()
 }
 
 function requestDeleteStaff(member) {
@@ -138,8 +126,9 @@ function requestDeleteStaff(member) {
     message: `Delete ${member.name}'s staff account? This action cannot be undone.`,
     confirmLabel: 'Delete staff',
     tone: 'rose',
-    action: () => {
-      deleteStaff(member.id)
+    action: async () => {
+      const removed = await deleteStaff(member.id)
+      if (!removed) return
       addAuditEvent({ actor: profile.value.name, action: 'Deleted a staff member', target: member.name, category: 'Staff' })
       addNotification({ title: 'Staff member deleted', body: `${member.name} was removed from the team.`, kind: 'Staff' })
     },
@@ -153,8 +142,8 @@ function requestStatusChange(member) {
     message: `${nextStatus === 'Active' ? 'Restore' : 'Remove'} access for ${member.name}?`,
     confirmLabel: nextStatus === 'Active' ? 'Activate' : 'Deactivate',
     tone: nextStatus === 'Active' ? 'emerald' : 'amber',
-    action: () => {
-      const status = toggleStaffStatus(member)
+    action: async () => {
+      const status = await toggleStaffStatus(member)
       addAuditEvent({ actor: profile.value.name, action: `${status === 'Active' ? 'Activated' : 'Deactivated'} a staff account`, target: member.name, category: 'Staff' })
     },
   })
@@ -191,6 +180,10 @@ function downloadReport(period) {
         {{ staff.length }} Total Accounts · {{ roles.length }} Roles
       </div>
     </section>
+
+    <p v-if="staffError" role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+      {{ staffError }}
+    </p>
 
     <StaffTab
       v-if="activeTab === 'staff'"

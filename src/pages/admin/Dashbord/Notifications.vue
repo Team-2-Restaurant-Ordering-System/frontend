@@ -1,45 +1,80 @@
 <script setup>
-import { computed, ref } from "vue";
-import { Bell, Check, X } from "@lucide/vue";
+import { computed, onMounted, ref } from "vue";
+import { Bell, Check, RefreshCw, X } from "@lucide/vue";
+import {
+  fetchNotifications,
+  markAllNotificationsRead,
+  markNotificationRead,
+} from "../../../services/notificationService.js";
+import { formatRelativeTime } from "../../../utils/servicePeriod.js";
 
 const isOpen = ref(false);
-const notifications = ref([
-  {
-    id: 1,
-    title: "New order received",
-    message: "Order #ORD-1096 is waiting for confirmation.",
-    time: "2 minutes ago",
-    unread: true,
-  },
-  {
-    id: 2,
-    title: "Order ready",
-    message: "Order #ORD-1094 is ready to be served.",
-    time: "10 minutes ago",
-    unread: true,
-  },
-  {
-    id: 3,
-    title: "Low stock alert",
-    message: "Truffle oil is running low in the kitchen.",
-    time: "25 minutes ago",
-    unread: false,
-  },
-]);
+const loading = ref(false);
+const notifications = ref([]);
 
 const unreadCount = computed(
   () => notifications.value.filter((notification) => notification.unread).length,
 );
 
-function markAsRead(notification) {
-  notification.unread = false;
+function mapNotification(row) {
+  return {
+    id: row.id,
+    title: row.title || "Notification",
+    message: row.message || row.body || "",
+    time: formatRelativeTime(row.created_at),
+    unread: row.is_read === false || row.is_read === 0 || row.read === false,
+  };
 }
 
-function markAllAsRead() {
-  notifications.value.forEach((notification) => {
-    notification.unread = false;
-  });
+async function loadNotifications() {
+  if (!localStorage.getItem("token")) {
+    notifications.value = [];
+    return;
+  }
+  loading.value = true;
+  try {
+    const res = await fetchNotifications();
+    const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : [];
+    notifications.value = list.map(mapNotification);
+  } catch {
+    notifications.value = [];
+  } finally {
+    loading.value = false;
+  }
 }
+
+function togglePanel() {
+  isOpen.value = !isOpen.value;
+  if (isOpen.value) {
+    loadNotifications();
+  }
+}
+
+async function markAsRead(notification) {
+  if (!notification.unread) return;
+  notification.unread = false;
+  try {
+    await markNotificationRead(notification.id);
+  } catch {
+    notification.unread = true;
+  }
+}
+
+async function markAllAsRead() {
+  const prev = notifications.value.map((n) => n.unread);
+  notifications.value.forEach((n) => {
+    n.unread = false;
+  });
+  try {
+    await markAllNotificationsRead();
+  } catch {
+    notifications.value.forEach((n, index) => {
+      n.unread = prev[index];
+    });
+  }
+}
+
+onMounted(loadNotifications);
 </script>
 
 <template>
@@ -50,7 +85,7 @@ function markAllAsRead() {
       aria-label="Notifications"
       :aria-expanded="isOpen"
       aria-controls="notification-panel"
-      @click="isOpen = !isOpen"
+      @click="togglePanel"
     >
       <Bell :size="18" />
       <span
@@ -75,6 +110,15 @@ function markAllAsRead() {
         </div>
         <div class="flex items-center gap-1">
           <button
+            class="grid size-7 place-items-center rounded-md text-slate-400 hover:bg-slate-100 hover:text-slate-700 disabled:opacity-50"
+            type="button"
+            aria-label="Refresh notifications"
+            :disabled="loading"
+            @click="loadNotifications"
+          >
+            <RefreshCw :size="13" :class="loading ? 'animate-spin' : ''" />
+          </button>
+          <button
             v-if="unreadCount"
             class="rounded-md px-2 py-1 text-xs font-semibold text-emerald-700 hover:bg-emerald-50"
             type="button"
@@ -93,7 +137,11 @@ function markAllAsRead() {
         </div>
       </div>
 
-      <ul v-if="notifications.length" class="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+      <p v-if="loading && notifications.length === 0" class="px-4 py-6 text-center text-xs text-slate-500">
+        Loading notifications…
+      </p>
+
+      <ul v-else-if="notifications.length" class="max-h-80 divide-y divide-slate-100 overflow-y-auto">
         <li v-for="notification in notifications" :key="notification.id">
           <button
             class="flex w-full gap-3 px-4 py-3 text-left transition hover:bg-slate-50"

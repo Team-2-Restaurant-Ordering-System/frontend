@@ -57,8 +57,8 @@ async function submit() {
   >
     <form class="space-y-4" @submit.prevent="submit">
       <div class="text-center">
-        <h1 class="text-2xl font-bold tracking-tight text-slate-900">Sign In</h1>
-        <p class="mt-1 text-xs text-slate-500">Access your assigned restaurant role dashboard</p>
+        <h1 class="font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E]">Sign In</h1>
+        <p class="mt-1 text-xs font-medium text-[#5A6B62]">Access your assigned restaurant role dashboard</p>
       </div>
 
       <p
@@ -94,9 +94,9 @@ async function submit() {
       </button>
 
       <!-- Quick Demo Accounts -->
-      <div class="rounded-xl border border-slate-200/80 bg-slate-50 p-3">
-        <p class="mb-2 flex items-center gap-1.5 text-[11px] font-semibold text-slate-500">
-          <ShieldCheck :size="13" class="text-emerald-700" />
+      <div class="rounded-2xl border border-[#DFD7C1] bg-[#EFEAD8]/65 p-3">
+        <p class="mb-2 flex items-center gap-1.5 text-[11px] font-bold text-[#1D4D3E]">
+          <ShieldCheck :size="13" class="text-[#1D4D3E]" />
           Quick Fill Seeded Accounts (Test@12345)
         </p>
         <div class="grid grid-cols-4 gap-1.5">
@@ -104,7 +104,7 @@ async function submit() {
             v-for="acc in demoAccounts"
             :key="acc.label"
             type="button"
-            class="rounded-lg border border-slate-200 bg-white py-1.5 text-[11px] font-semibold text-slate-700 transition hover:border-emerald-300 hover:bg-emerald-50 hover:text-emerald-800"
+            class="rounded-xl border border-[#DFD7C1] bg-white py-1.5 text-[11px] font-bold text-[#1D4D3E] transition hover:border-[#1D4D3E] hover:bg-[#F2C94C]/45"
             @click="fillDemo(acc)"
           >
             {{ acc.label }}
@@ -112,11 +112,11 @@ async function submit() {
         </div>
       </div>
 
-      <div class="flex items-center justify-between pt-1 text-xs text-slate-500">
-        <router-link to="/register" class="font-semibold text-slate-700 hover:text-emerald-800">
+      <div class="flex items-center justify-between pt-1 text-xs text-[#5A6B62]">
+        <router-link to="/register" class="font-semibold text-[#1D4D3E] hover:underline">
           Create account
         </router-link>
-        <router-link to="/reset-password" class="font-semibold text-slate-700 hover:text-emerald-800">
+        <router-link to="/reset-password" class="font-semibold text-[#1D4D3E] hover:underline">
           Forgot password?
         </router-link>
       </div>

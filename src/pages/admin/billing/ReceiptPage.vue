@@ -1,5 +1,5 @@
 <script setup>
-import { computed, watchEffect } from 'vue'
+import { computed, onMounted, watchEffect } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ArrowLeft, CircleCheck, Plus, Printer } from '@lucide/vue'
 import AdminLayout from '../../../components/admin/AdminLayout.vue'
@@ -10,9 +10,15 @@ const route = useRoute()
 const router = useRouter()
 const store = useBillingStore()
 
+onMounted(() => {
+  store.refresh()
+})
+
 const receipt = computed(() => store.getReceipt(route.params.id))
 watchEffect(() => {
-  if (!receipt.value) router.replace('/admin/billing/receipts')
+  if (store.loaded.value && !store.loading.value && !receipt.value) {
+    router.replace('/admin/billing/receipts')
+  }
 })
 
 const printReceipt = () => window.print()
@@ -33,8 +39,8 @@ const printReceipt = () => window.print()
 
         <article class="rounded-2xl border border-slate-200/90 bg-white p-6 font-mono text-xs text-slate-800 shadow-sm print:rounded-none print:border-0 print:shadow-none">
           <header class="text-center">
-            <h1 class="font-sans text-lg font-bold tracking-tight text-slate-900">CulinaryOS</h1>
-            <p class="text-slate-500">123 Main Street · Tel +1 555 0100</p>
+            <h1 class="font-sans text-lg font-bold tracking-tight text-slate-900">RestaurantOS</h1>
+            <p class="text-slate-500">Official Payment Receipt</p>
           </header>
 
           <hr class="my-4 border-dashed border-slate-300" />

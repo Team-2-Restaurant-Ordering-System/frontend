@@ -6,6 +6,7 @@ import { useNow } from '../../../composables/useNow'
 import { formatMoney } from '../../../utils/format'
 
 const selectedId = defineModel('selectedId', { type: String, default: '' })
+defineProps({ canCreate: { type: Boolean, default: true } })
 const emit = defineEmits(['new'])
 
 const store = useBillingStore()
@@ -54,7 +55,7 @@ const meta = (s) =>
             class="w-full rounded-lg border border-slate-200 bg-slate-50/60 py-2 pl-9 pr-3 text-xs placeholder-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none"
           />
         </div>
-        <button type="button" class="btn-3d-primary grid size-9 shrink-0 place-items-center rounded-lg text-white" aria-label="New session" title="New session" @click="emit('new')">
+        <button v-if="canCreate" type="button" class="btn-3d-primary grid size-9 shrink-0 place-items-center rounded-lg text-white" aria-label="New session" title="New session" @click="emit('new')">
           <Plus :size="16" />
         </button>
       </div>
@@ -129,8 +130,8 @@ const meta = (s) =>
           <p class="text-[10px] font-semibold text-slate-500">&gt;15m Wait</p>
         </div>
         <div class="rounded-lg bg-white p-3 shadow-sm">
-          <p class="text-xl font-bold text-slate-900">98.2%</p>
-          <p class="text-[10px] font-semibold text-slate-500">Accuracy</p>
+          <p class="text-xl font-bold text-slate-900">{{ count('dining') }}</p>
+          <p class="text-[10px] font-semibold text-slate-500">Active Dining</p>
         </div>
       </div>
     </div>

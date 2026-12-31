@@ -134,8 +134,8 @@ function orderStatusClass(status) {
   }[status] || 'bg-slate-100 text-slate-600'
 }
 
-function saveDetails() {
-  updateSessionDetails(props.session.id, editForm.value)
+async function saveDetails() {
+  await updateSessionDetails(props.session.id, editForm.value)
   editingDetails.value = false
   emit('updated', 'Session details updated')
 }
@@ -151,14 +151,14 @@ function applyTipPercent(pct) {
   settleForm.value.tip = Number((subtotal.value * pct).toFixed(2))
 }
 
-function confirmSettle() {
-  const archived = settleSession(props.session.id, settleForm.value)
+async function confirmSettle() {
+  const archived = await settleSession(props.session.id, settleForm.value)
   settling.value = false
   emit('settled', archived)
 }
 
-function handleCancelSession() {
-  const archived = cancelSession(props.session.id, 'Cancelled from session drawer')
+async function handleCancelSession() {
+  const archived = await cancelSession(props.session.id, 'Cancelled from session drawer')
   emit('cancelled', archived)
 }
 </script>

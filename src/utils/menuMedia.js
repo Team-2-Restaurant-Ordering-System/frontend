@@ -19,14 +19,20 @@ export function fallbackDishImage(item) {
   const category = String(item?.category?.name || item?.category || '').toLowerCase()
   const type = String(item?.item_type || item?.itemType || '').toLowerCase()
 
-  if (type === 'drink' || /beverage|drink|cocktail|water|coffee|tea|wine|beer|juice/.test(`${name} ${category}`)) {
+  if (
+    type === 'drink' ||
+    /\b(beverage|beverages|drink|drinks|cocktail|cocktails|spritz|old fashioned|water|sparkling|coffee|espresso|latte|matcha|tea|wine|beer|juice|soda|lemonade)\b/.test(
+      `${name} ${category}`
+    )
+  ) {
     return drinkImg
   }
-  if (/pizza|margherita|pepperoni/.test(name)) return pizzaImg
-  if (/pasta|tagliatelle|spaghetti|gnocchi|risotto|noodle/.test(`${name} ${category}`)) return pastaImg
-  if (/sea\s*bass|fish|salmon|halibut|shrimp|seafood/.test(`${name} ${category}`)) return seafoodImg
-  if (/salad|burrata|appetizer|starter|charcuterie|bruschetta/.test(`${name} ${category}`)) return saladImg
-  if (/tiramisu|cake|tart|dessert|fondant|sweet|pastry/.test(`${name} ${category}`)) return dessertImg
+  if (/\b(steak|ribeye|filet|sirloin|tenderloin|wagyu|beef|burger|chop)\b/.test(name)) return steakImg
+  if (/\b(pizza|margherita|pepperoni)\b/.test(name)) return pizzaImg
+  if (/\b(pasta|tagliatelle|spaghetti|gnocchi|risotto|fettuccine|penne|noodle)\b/.test(`${name} ${category}`)) return pastaImg
+  if (/\b(sea\s*bass|fish|salmon|halibut|shrimp|prawn|tuna|seafood)\b/.test(`${name} ${category}`)) return seafoodImg
+  if (/\b(salad|burrata|appetizer|appetizers|starter|starters|charcuterie|bruschetta)\b/.test(`${name} ${category}`)) return saladImg
+  if (/\b(tiramisu|cake|tart|dessert|desserts|fondant|sweet|pastry|gelato)\b/.test(`${name} ${category}`)) return dessertImg
   return steakImg
 }
 

@@ -2,13 +2,14 @@
 import { computed, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import {
-  ArrowLeftRight, Banknote, CircleCheck, CreditCard, Gift, Minus, Percent, Plus,
+  ArrowLeftRight, Banknote, CircleCheck, CreditCard, Landmark, Minus, Percent, Plus,
   Printer, QrCode, ShieldCheck, Split, Trash2, X,
 } from '@lucide/vue'
 import ModalDialog from '../../../components/admin/ModalDialog.vue'
 import ConfirmDialog from '../../../components/admin/ConfirmDialog.vue'
 import AddItemModal from './AddItemModal.vue'
 import { useBillingStore } from '../../../composables/useBillingStore'
+import { useAuth } from '../../../composables/useAuth'
 import { useNow } from '../../../composables/useNow'
 import { useToast } from '../../../composables/useToast'
 import { formatMoney, formatTime, round2 } from '../../../utils/format'
@@ -17,8 +18,12 @@ const props = defineProps({ session: { type: Object, required: true } })
 
 const router = useRouter()
 const store = useBillingStore()
+const { hasAnyPermission } = useAuth()
 const toast = useToast()
 const now = useNow()
+
+const canEditOrders = computed(() => hasAnyPermission('update_orders', 'create_orders'))
+const canCancelOrders = computed(() => hasAnyPermission('cancel_orders', 'update_orders'))
 
 const s = computed(() => props.session)
 const totals = computed(() => store.totalsFor(s.value))
@@ -57,7 +62,7 @@ const instruments = [
   { key: 'card', label: 'Card / Tap', icon: CreditCard },
   { key: 'cash', label: 'Cash', icon: Banknote },
   { key: 'qr', label: 'QR / Mobile', icon: QrCode },
-  { key: 'gift', label: 'Gift Card', icon: Gift },
+  { key: 'bank_transfer', label: 'Bank Transfer', icon: Landmark },
 ]
 const method = ref('card')
 const tendered = ref('')
@@ -65,7 +70,10 @@ const tendered = ref('')
 const chargeTotal = computed(() => round2(baseAmount.value + tip.value))
 const change = computed(() => (tendered.value === '' ? null : round2(Number(tendered.value) - chargeTotal.value)))
 const canCharge = computed(
-  () => baseAmount.value > 0 && (method.value !== 'cash' || tendered.value === '' || Number(tendered.value) >= chargeTotal.value),
+  () =>
+    !store.busy.value &&
+    baseAmount.value > 0 &&
+    (method.value !== 'cash' || tendered.value === '' || Number(tendered.value) >= chargeTotal.value),
 )
 
 // Reset transient UI when another session is selected.
@@ -81,10 +89,10 @@ watch(
   },
 )
 
-function charge() {
+async function charge() {
   if (!canCharge.value) return
   const kind = mode.value === 'single' ? 'full' : mode.value === 'even' ? 'share' : 'items'
-  const p = store.charge(s.value.id, {
+  const p = await store.charge(s.value.id, {
     method: method.value,
     amount: baseAmount.value,
     tip: tip.value,
@@ -92,14 +100,14 @@ function charge() {
     lineIdx: mode.value === 'item' ? selected.value : [],
   })
   if (!p) return
-  toast.show(`Charged ${formatMoney(p.amount + p.tip)} • ${instruments.find((i) => i.key === p.method).label}`)
+  toast.show(`Charged ${formatMoney(p.amount + p.tip)} • ${instruments.find((i) => i.key === p.method)?.label || p.method}`)
   selected.value = []
   tendered.value = ''
   if (store.balanceFor(s.value) <= 0) mode.value = 'single'
 }
 
-function settle() {
-  const id = store.settle(s.value.id)
+async function settle() {
+  const id = await store.settle(s.value.id)
   if (id) router.push(`/admin/billing/receipts/${id}`)
 }
 
@@ -125,6 +133,7 @@ function openAdd() {
   modal.value = 'add'
 }
 const close = () => (modal.value = null)
+const printCheck = () => window.print()
 
 function saveDiscount() {
   const v = Math.min(100, Math.max(0, Number(discountInput.value) || 0))
@@ -158,9 +167,9 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
         </div>
       </div>
       <div class="flex shrink-0 items-center gap-1">
-        <button type="button" class="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-200/60" title="Move to another table" aria-label="Move table" @click="openMove"><ArrowLeftRight :size="16" /></button>
+        <button v-if="canEditOrders" type="button" class="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-200/60" title="Move to another table" aria-label="Move table" @click="openMove"><ArrowLeftRight :size="16" /></button>
         <button type="button" class="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-200/60" title="Discount / comp" aria-label="Discount" @click="openDiscount"><Percent :size="16" /></button>
-        <button type="button" class="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50" title="Void session" aria-label="Void session" @click="openVoid"><Trash2 :size="16" /></button>
+        <button v-if="canCancelOrders && !locked" type="button" class="grid size-8 place-items-center rounded-lg text-rose-600 hover:bg-rose-50" title="Void session" aria-label="Void session" @click="openVoid"><Trash2 :size="16" /></button>
       </div>
     </div>
 
@@ -171,8 +180,8 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
           <span>Ordered Line Items ({{ s.lines.length }})</span>
           <span class="flex items-center gap-3 font-semibold normal-case tracking-normal">
             <button v-if="s.phase === 'dining'" type="button" class="text-emerald-800 hover:underline" @click="store.requestBill(s.id)">Request bill</button>
-            <button v-if="s.phase !== 'closed'" type="button" class="inline-flex items-center gap-1 text-emerald-800 hover:underline" @click="openAdd"><Plus :size="12" /> Add item</button>
-            <span class="text-slate-500">Kitchen Pass: All Served</span>
+            <button v-if="s.phase !== 'closed' && canEditOrders" type="button" class="inline-flex items-center gap-1 text-emerald-800 hover:underline" @click="openAdd"><Plus :size="12" /> Add item</button>
+            <span class="text-slate-500">Kitchen Pass</span>
           </span>
         </div>
 
@@ -195,9 +204,9 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
                 </td>
                 <td class="py-3 pl-2 text-xs font-bold text-slate-800">
                   <div class="flex items-center gap-1">
-                    <button v-if="!locked" type="button" class="grid size-5 place-items-center rounded text-slate-400 hover:bg-slate-100" :aria-label="`Decrease ${l.name}`" @click="store.changeQty(s.id, i, -1)"><Minus :size="11" /></button>
+                    <button v-if="!locked && canEditOrders" type="button" class="grid size-5 place-items-center rounded text-slate-400 hover:bg-slate-100" :aria-label="`Decrease ${l.name}`" @click="store.changeQty(s.id, i, -1)"><Minus :size="11" /></button>
                     <span class="min-w-5 text-center">{{ l.qty }}×</span>
-                    <button v-if="!locked" type="button" class="grid size-5 place-items-center rounded text-slate-400 hover:bg-slate-100" :aria-label="`Increase ${l.name}`" @click="store.changeQty(s.id, i, 1)"><Plus :size="11" /></button>
+                    <button v-if="!locked && canEditOrders" type="button" class="grid size-5 place-items-center rounded text-slate-400 hover:bg-slate-100" :aria-label="`Increase ${l.name}`" @click="store.changeQty(s.id, i, 1)"><Plus :size="11" /></button>
                   </div>
                 </td>
                 <td class="py-3 pr-3">
@@ -207,7 +216,7 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
                 </td>
                 <td class="whitespace-nowrap py-3 text-right text-xs text-slate-600">{{ formatMoney(l.price) }}</td>
                 <td class="whitespace-nowrap py-3 pr-2 text-right text-sm font-bold text-slate-900">{{ formatMoney(l.price * l.qty) }}</td>
-                <td v-if="!locked" class="py-3">
+                <td v-if="!locked && canEditOrders" class="py-3">
                   <button type="button" class="text-slate-300 hover:text-rose-600" :aria-label="`Remove ${l.name}`" @click="store.removeLine(s.id, i)"><X :size="14" /></button>
                 </td>
               </tr>
@@ -321,13 +330,13 @@ const input = 'w-full rounded-lg border border-slate-200 bg-slate-50/60 px-3 py-
         </button>
 
         <div class="mt-2 grid grid-cols-2 gap-2">
-          <button type="button" class="btn-3d-secondary flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold text-slate-700" @click="toast.show('Check sent to Epson TM-T88VI')">
+          <button type="button" class="btn-3d-secondary flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold text-slate-700" @click="printCheck">
             <Printer :size="15" /> Print Check
           </button>
           <button
             type="button"
             class="btn-3d-danger flex items-center justify-center gap-2 rounded-xl px-2 py-3 text-xs font-semibold text-white disabled:cursor-not-allowed disabled:opacity-40"
-            :disabled="balance > 0.005 || s.lines.length === 0"
+            :disabled="store.busy.value || balance > 0.005 || s.lines.length === 0"
             :title="balance > 0.005 ? 'Collect the full balance first' : 'Settle and close this session'"
             @click="settle"
           >

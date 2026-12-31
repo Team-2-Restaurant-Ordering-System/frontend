@@ -1,15 +1,16 @@
 <script setup>
-import { computed } from 'vue'
-import { Armchair, CircleAlert, ReceiptText, TrendingUp, Users } from '@lucide/vue'
+import { computed, onMounted } from 'vue'
+import { Armchair, CircleAlert, ReceiptText, RefreshCw, TrendingUp, Users } from '@lucide/vue'
 import WaiterLayout from './WaiterLayout.vue'
 import { useTablesAndSessions } from '../../composables/useTablesAndSessions'
 import { useAuth } from '../../composables/useAuth'
+import { getServicePeriodLabel } from '../../utils/servicePeriod'
 
-const { tables, activeSessions, tableStats, sessionStats } = useTablesAndSessions()
-const { user } = useAuth()
+const { tables, activeSessions, tableStats, sessionStats, loading, error, refresh } = useTablesAndSessions()
+const { user, fetchUser } = useAuth()
 
 const attentionTables = computed(() =>
-  tables.value.filter((table) => ['Cleaning', 'Out of Service'].includes(table.status)),
+  tables.value.filter((table) => ['Cleaning', 'Out of Service', 'Reserved'].includes(table.status)),
 )
 
 const recentSessions = computed(() =>
@@ -17,21 +18,35 @@ const recentSessions = computed(() =>
 )
 
 const waiterName = computed(() => user.value?.name || 'Waiter')
+const serviceLabel = computed(() => getServicePeriodLabel())
 
 function formatCurrency(amount) {
   return `$${Number(amount || 0).toFixed(2)}`
 }
+
+onMounted(() => {
+  fetchUser()
+  refresh()
+})
 </script>
 
 <template>
   <WaiterLayout section="Operations" title="Dashboard">
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Shift 2 • Lunch Service</p>
+        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">{{ serviceLabel }}</p>
         <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">Waiter Dashboard</h1>
-        <p class="mt-1 text-sm text-slate-500">Good afternoon, {{ waiterName }}. Here is your floor overview.</p>
+        <p class="mt-1 text-sm text-slate-500">Welcome, {{ waiterName }}. Here is your live floor overview.</p>
       </div>
       <div class="flex flex-wrap gap-2">
+        <button
+          type="button"
+          class="btn-3d-secondary inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
+          :disabled="loading"
+          @click="refresh()"
+        >
+          <RefreshCw :size="14" :class="loading ? 'animate-spin' : ''" /> Refresh
+        </button>
         <router-link to="/waiter/orders" class="btn-3d-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-slate-700">
           <ReceiptText :size="15" /> View Orders
         </router-link>
@@ -39,6 +54,11 @@ function formatCurrency(amount) {
           <Armchair :size="15" /> Open Floor &amp; Tables
         </router-link>
       </div>
+    </div>
+
+    <div v-if="error" role="alert" class="mb-4 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+      <span>{{ error }}</span>
+      <button type="button" class="font-semibold underline" @click="refresh()">Retry</button>
     </div>
 
     <section class="grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Waiter summary">
@@ -71,7 +91,7 @@ function formatCurrency(amount) {
 
       <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
         <div class="flex items-center justify-between">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Revenue</p>
+          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Tab Total</p>
           <span class="grid size-8 place-items-center rounded-lg bg-amber-50 text-amber-700"><TrendingUp :size="16" /></span>
         </div>
         <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">{{ formatCurrency(sessionStats.activeRevenue) }}</p>
@@ -112,14 +132,14 @@ function formatCurrency(amount) {
       <aside class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
         <div class="border-b border-slate-100 px-5 py-4">
           <h2 class="text-base font-bold text-slate-900">Floor Attention</h2>
-          <p class="mt-0.5 text-xs text-slate-500">Tables needing prep or reset</p>
+          <p class="mt-0.5 text-xs text-slate-500">Reserved or maintenance tables</p>
         </div>
         <div v-if="attentionTables.length" class="divide-y divide-slate-100">
           <router-link v-for="table in attentionTables" :key="table.id" to="/waiter/floor" class="flex items-start gap-3 px-5 py-3.5 transition hover:bg-slate-50/80">
             <CircleAlert :size="16" class="mt-0.5 shrink-0 text-amber-600" />
             <div class="min-w-0">
               <p class="text-xs font-bold text-slate-900">{{ table.code }} • {{ table.status }}</p>
-              <p class="mt-0.5 truncate text-xs text-slate-500">{{ table.notes }}</p>
+              <p class="mt-0.5 truncate text-xs text-slate-500">{{ table.notes || table.name }}</p>
             </div>
           </router-link>
         </div>

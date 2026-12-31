@@ -9,12 +9,10 @@ import {
   CheckCircle2,
   ChefHat,
   ChevronRight,
-  Clock3,
   Compass,
   Copy,
   Download,
   ExternalLink,
-  Flame,
   Heart,
   Home,
   LayoutGrid,
@@ -28,7 +26,8 @@ import {
   ShoppingBag,
   ShoppingCart,
   SlidersHorizontal,
-  Star,
+  Sparkles,
+  Tag,
   UserRound,
   UtensilsCrossed,
   X,
@@ -130,13 +129,14 @@ watch(
 )
 
 const categoryOptions = computed(() => [
-  { id: 'all', name: 'All', thumb: '', isAll: true },
+  { id: 'all', name: 'All', thumb: '', isAll: true, count: mappedItems.value.length },
   ...categories.value
     .filter((cat) => (cat.status || 'active') === 'active')
     .map((cat) => ({
       id: cat.id,
       name: cat.name,
       thumb: resolveCategoryThumb(cat.name),
+      count: mappedItems.value.filter((item) => item.category === cat.name).length,
     })),
 ])
 
@@ -147,17 +147,6 @@ const mappedItems = computed(() =>
       categories.value.find((c) => c.id === item.category_id)?.name ||
       'Chef Specials'
     const isAvailable = (item.status || 'available') === 'available'
-    const ratingMap = [4.9, 4.8, 5.0, 4.7, 4.9, 4.8]
-    const rating = ratingMap[(Number(item.id) || 0) % ratingMap.length]
-    const prepMinutes = item.item_type === 'drink' ? 5 : 12 + ((Number(item.id) || 1) % 3) * 4
-    const kcal =
-      item.item_type === 'drink'
-        ? 145
-        : /salad/i.test(catName)
-          ? 280
-          : /dessert/i.test(catName)
-            ? 340
-            : 460 + ((Number(item.id) || 1) % 4) * 45
 
     return {
       id: item.id,
@@ -167,10 +156,8 @@ const mappedItems = computed(() =>
       description: item.description || 'Prepared fresh to order in our kitchen with chef-selected seasonal ingredients.',
       price: Number(item.price || 0),
       itemType: item.item_type || 'food',
+      typeLabel: item.item_type === 'drink' ? 'Beverage' : 'Kitchen Dish',
       available: isAvailable,
-      rating: rating.toFixed(1),
-      prepTime: `${prepMinutes} min`,
-      kcal: `${kcal} kcal`,
       image: resolveDishImage(item),
       fallbackImage: fallbackDishImage(item),
       hasCustomPhoto: /^(https?:\/\/|\/|data:image\/)/.test(String(item.image || '').trim()),
@@ -178,13 +165,22 @@ const mappedItems = computed(() =>
   })
 )
 
+const availableDishesCount = computed(() =>
+  mappedItems.value.filter((d) => d.available).length
+)
+
 const heroBannerDish = computed(() =>
   mappedItems.value.find((d) => d.available) || {
     name: 'Signature Dish',
+    price: 0,
+    category: 'Kitchen Special',
     image: resolveCategoryThumb('Main'),
+    fallbackImage: resolveCategoryThumb('Main'),
     hasCustomPhoto: false,
   }
 )
+
+const currentYear = new Date().getFullYear()
 
 const filteredDishes = computed(() => {
   const q = searchQuery.value.trim().toLowerCase()
@@ -213,6 +209,14 @@ const cartCount = computed(() =>
 const cartSubtotal = computed(() =>
   cart.value.reduce((sum, line) => sum + line.price * line.quantity, 0)
 )
+
+const activeFilterCount = computed(() => {
+  let count = 0
+  if (availabilityFilter.value !== 'all') count += 1
+  if (typeFilter.value !== 'all') count += 1
+  if (favoritesOnly.value) count += 1
+  return count
+})
 
 const currentQrUrl = computed(() => {
   const token = activeTable.value?.qr_token || 'ROS-T01-MAIN'
@@ -567,337 +571,567 @@ function openFavoritesView() {
   favoritesOnly.value = true
   activeTab.value = 'menu'
 }
+
+function resetAllFilters() {
+  selectedCategory.value = 'All'
+  searchQuery.value = ''
+  availabilityFilter.value = 'all'
+  typeFilter.value = 'all'
+  favoritesOnly.value = false
+}
+
+function scrollToTop() {
+  window.scrollTo({ top: 0, behavior: 'smooth' })
+}
 </script>
 
 <template>
-  <div class="min-h-screen w-full overflow-x-clip bg-[#F6F8F6] pb-24 font-sans text-slate-900">
-    <div class="mx-auto w-full max-w-4xl px-4 pt-4 sm:px-6 sm:pt-6">
-      <!-- ==================== VIEW 1: MENU BROWSE ==================== -->
-      <template v-if="activeTab === 'menu'">
-        <!-- Top Header -->
-        <header class="mb-3.5 flex w-full min-w-0 items-start justify-between gap-3">
-          <div class="min-w-0">
-            <h1 class="text-[25px] font-bold leading-[1.14] tracking-tight text-slate-900 sm:text-3xl">
-              Order Your Favorite<br />Fresh Dishes!
-            </h1>
-            <button
-              type="button"
-              class="mt-2 inline-flex max-w-full items-center gap-1.5 rounded-full border border-emerald-200/90 bg-emerald-50/90 px-3 py-1 text-[11px] font-semibold text-emerald-800 shadow-2xs transition hover:bg-emerald-100"
-              @click="qrModalOpen = true"
-            >
-              <span class="relative flex size-2 shrink-0">
-                <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-                <span class="relative inline-flex size-2 rounded-full bg-emerald-600"></span>
-              </span>
-              <MapPin :size="11" class="shrink-0 text-emerald-700" />
-              <span class="truncate">
-                {{ activeTable ? `Table ${activeTable.table_number} · ${activeTable.zone}` : 'Select QR Table' }}
-              </span>
-            </button>
-          </div>
+  <div class="flex min-h-screen w-full flex-col overflow-x-clip bg-[#EFEAD8] font-sans text-[#1D3B30]">
+    <!-- ==================== STICKY FROSTED TOP NAVBAR ==================== -->
+    <nav class="sticky top-0 z-30 border-b border-[#DFD7C1] bg-[#EFEAD8]/90 backdrop-blur-xl">
+      <div class="mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 px-4 sm:px-6">
+        <!-- Brand + Active Table QR Pill -->
+        <div class="flex min-w-0 items-center gap-3">
+          <button
+            type="button"
+            class="flex items-center gap-2.5 text-left focus:outline-none"
+            @click="activeTab = 'menu'; favoritesOnly = false"
+          >
+            <div class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1D4D3E] text-[#F2C94C] shadow-sm">
+              <UtensilsCrossed :size="17" />
+            </div>
+            <div class="hidden sm:block">
+              <p class="font-display text-sm font-extrabold tracking-tight text-[#1D4D3E] leading-none">SavoryTable</p>
+              <p class="mt-0.5 text-[10px] font-semibold uppercase tracking-widest text-[#5A6B62]">Digital Dining</p>
+            </div>
+          </button>
 
           <button
             type="button"
-            aria-label="Table QR Pass & Notifications"
-            class="relative grid size-11 shrink-0 place-items-center rounded-2xl border border-slate-200/80 bg-white text-emerald-700 shadow-[0_4px_12px_rgba(15,23,42,0.05)] transition hover:border-emerald-300 hover:bg-emerald-50 active:scale-95"
+            class="inline-flex max-w-[200px] items-center gap-1.5 rounded-full border border-[#DFD7C1] bg-[#FAF7EE] px-3 py-1.5 text-[11px] font-semibold text-[#1D4D3E] transition hover:bg-white sm:max-w-xs"
             @click="qrModalOpen = true"
           >
-            <Bell v-if="placedOrder" :size="19" />
-            <QrCode v-else :size="19" />
-            <span
-              v-if="placedOrder"
-              class="absolute right-2.5 top-2.5 size-2 rounded-full bg-emerald-600 ring-2 ring-white"
-            ></span>
-          </button>
-        </header>
-
-        <!-- Single Unified Search Bar + Vertical Divider + Green Filter Sliders -->
-        <div class="mb-3.5 flex h-11 w-full min-w-0 items-center overflow-hidden rounded-2xl border border-slate-200/80 bg-white pl-3.5 pr-1.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)] sm:h-12">
-          <Search :size="17" class="shrink-0 text-slate-400" />
-          <input
-            v-model="searchQuery"
-            type="search"
-            placeholder="Search food, drink, desserts"
-            class="w-0 min-w-0 flex-1 bg-transparent pl-2.5 pr-2 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:outline-none sm:text-sm"
-          />
-          <span class="mx-1 h-5 w-px shrink-0 bg-slate-200"></span>
-          <button
-            type="button"
-            aria-label="Filter dishes"
-            class="grid size-8 shrink-0 place-items-center rounded-xl transition active:scale-95 sm:size-9"
-            :class="showFilters ? 'bg-emerald-700 text-white' : 'text-emerald-700 hover:bg-emerald-50'"
-            @click="showFilters = !showFilters"
-          >
-            <SlidersHorizontal :size="16" />
+            <span v-if="resolvingQr" class="size-2.5 shrink-0 animate-spin rounded-full border-2 border-[#1D4D3E] border-t-transparent"></span>
+            <span v-else class="relative flex size-2 shrink-0">
+              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F2C94C] opacity-85"></span>
+              <span class="relative inline-flex size-2 rounded-full bg-[#1D4D3E]"></span>
+            </span>
+            <MapPin :size="11" class="shrink-0 text-[#1D4D3E]" />
+            <span class="truncate">
+              {{ resolvingQr ? 'Linking table...' : activeTable ? `Table ${activeTable.table_number} · ${activeTable.zone}` : 'Select Table QR' }}
+            </span>
           </button>
         </div>
 
-        <!-- Optional Compact Filters -->
-        <div v-if="showFilters" class="mb-3.5 flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200/80 bg-white p-3 shadow-2xs">
+        <!-- Desktop Inline Search Pill -->
+        <div v-if="activeTab === 'menu'" class="hidden max-w-md flex-1 items-center rounded-full border border-[#DFD7C1] bg-[#FAF7EE] pl-3.5 pr-1.5 shadow-2xs transition focus-within:border-[#1D4D3E] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#F2C94C]/40 md:flex">
+          <Search :size="15" class="shrink-0 text-[#5A6B62]" />
+          <input
+            v-model="searchQuery"
+            type="search"
+            placeholder="Search fresh dishes, drinks, desserts..."
+            class="h-9 w-full bg-transparent px-2.5 text-xs font-medium text-[#1D4D3E] placeholder:text-[#7A8880] focus:outline-none"
+          />
           <button
             type="button"
-            class="rounded-full px-3 py-1 text-xs font-medium transition"
-            :class="availabilityFilter === 'all' ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600'"
+            aria-label="Filter dishes"
+            class="relative grid size-7 shrink-0 place-items-center rounded-full transition"
+            :class="showFilters || activeFilterCount ? 'bg-[#1D4D3E] text-[#FAF7EE]' : 'text-[#4E5D55] hover:bg-[#EFEAD8]'"
+            @click="showFilters = !showFilters"
+          >
+            <SlidersHorizontal :size="13" />
+          </button>
+        </div>
+
+        <!-- Right Quick Actions -->
+        <div class="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            class="hidden items-center gap-1.5 rounded-full border border-[#DFD7C1] bg-[#FAF7EE] px-3.5 py-2 text-xs font-semibold text-[#1D4D3E] transition hover:border-[#1D4D3E]/40 hover:bg-white md:inline-flex"
+            @click="router.push(placedOrder ? `/preview?order=${placedOrder.order_number}` : '/preview')"
+          >
+            <Compass :size="14" />
+            <span>{{ placedOrder ? 'Track Order' : 'Orders' }}</span>
+          </button>
+
+          <button
+            type="button"
+            aria-label="Table QR & Notifications"
+            class="relative grid size-9 place-items-center rounded-full border border-[#DFD7C1] bg-[#FAF7EE] text-[#1D4D3E] transition hover:border-[#1D4D3E]/40 hover:bg-white"
+            @click="qrModalOpen = true"
+          >
+            <Bell v-if="placedOrder" :size="16" />
+            <QrCode v-else :size="16" />
+            <span v-if="placedOrder" class="absolute right-2 top-2 size-2 rounded-full bg-[#F2C94C] ring-2 ring-[#FAF7EE]"></span>
+          </button>
+
+          <button
+            type="button"
+            class="hidden items-center gap-2 rounded-full bg-[#1D4D3E] px-4 py-2 text-xs font-semibold text-[#FAF7EE] shadow-sm transition hover:bg-[#14372C] active:scale-95 md:inline-flex"
+            @click="cartOpen = true"
+          >
+            <ShoppingCart :size="14" />
+            <span>Cart</span>
+            <span v-if="cartCount" class="rounded-full bg-[#F2C94C] px-2 py-0.5 text-[10px] font-bold text-[#1D4D3E] tabular-nums">
+              {{ cartCount }} · ${{ cartSubtotal.toFixed(2) }}
+            </span>
+          </button>
+
+          <router-link
+            :to="isStaffLoggedIn ? '/admin' : '/login'"
+            class="hidden items-center gap-1 rounded-full px-2.5 py-2 text-xs font-semibold text-[#4E5D55] transition hover:bg-[#FAF7EE] hover:text-[#1D4D3E] lg:inline-flex"
+          >
+            <ShieldCheck :size="14" />
+            <span>{{ isStaffLoggedIn ? 'Portal' : 'Staff' }}</span>
+          </router-link>
+        </div>
+      </div>
+    </nav>
+
+    <main class="mx-auto w-full max-w-6xl flex-1 px-4 pb-10 pt-5 sm:px-6 sm:pt-7">
+      <!-- ==================== VIEW 1: MENU BROWSE ==================== -->
+      <template v-if="activeTab === 'menu'">
+        <!-- Mobile Editorial Headline & Search -->
+        <header class="mb-5 md:hidden">
+          <p class="text-[10px] font-bold uppercase tracking-[0.18em] text-[#5A6B62]">Table-Side Digital Menu</p>
+          <h1 class="mt-1.5 font-display text-[28px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[#1D4D3E]">
+            The <span class="inline-block rounded-lg bg-[#F2C94C] px-2 py-0.5 text-[#1D4D3E]">#1 Choice</span><br />
+            For Fresh Table Dining.
+          </h1>
+
+          <div class="mt-4 flex h-11 w-full min-w-0 items-center overflow-hidden rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] pl-3.5 pr-1.5 shadow-2xs">
+            <Search :size="16" class="shrink-0 text-[#5A6B62]" />
+            <input
+              v-model="searchQuery"
+              type="search"
+              placeholder="Search food, drinks, desserts..."
+              class="w-0 min-w-0 flex-1 bg-transparent pl-2.5 pr-2 text-xs font-medium text-[#1D4D3E] placeholder:text-[#7A8880] focus:outline-none"
+            />
+            <button
+              type="button"
+              aria-label="Filter dishes"
+              class="relative grid size-8 shrink-0 place-items-center rounded-xl transition"
+              :class="showFilters || activeFilterCount ? 'bg-[#1D4D3E] text-[#FAF7EE]' : 'bg-[#F2C94C]/45 text-[#1D4D3E]'"
+              @click="showFilters = !showFilters"
+            >
+              <SlidersHorizontal :size="15" />
+            </button>
+          </div>
+        </header>
+
+        <!-- Compact Collapsible Micro-Filters -->
+        <div v-if="showFilters" class="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] p-3 shadow-2xs">
+          <button
+            type="button"
+            class="rounded-full px-3 py-1.5 text-xs font-semibold transition"
+            :class="availabilityFilter === 'all' ? 'bg-[#1D4D3E] text-[#FAF7EE]' : 'bg-[#EFEAD8] text-[#1D4D3E] hover:bg-[#E4DEC8]'"
             @click="availabilityFilter = 'all'"
           >
             All Status
           </button>
           <button
             type="button"
-            class="rounded-full px-3 py-1 text-xs font-medium transition"
-            :class="availabilityFilter === 'available' ? 'bg-emerald-700 text-white' : 'bg-slate-100 text-slate-600'"
+            class="rounded-full px-3 py-1.5 text-xs font-semibold transition"
+            :class="availabilityFilter === 'available' ? 'bg-[#1D4D3E] text-[#FAF7EE]' : 'bg-[#EFEAD8] text-[#1D4D3E] hover:bg-[#E4DEC8]'"
             @click="availabilityFilter = 'available'"
           >
             Available Only
           </button>
           <button
             type="button"
-            class="rounded-full px-3 py-1 text-xs font-medium transition"
-            :class="typeFilter === 'food' ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'"
+            class="rounded-full px-3 py-1.5 text-xs font-semibold transition"
+            :class="typeFilter === 'food' ? 'bg-[#F2C94C] text-[#1D4D3E] font-bold' : 'bg-[#EFEAD8] text-[#1D4D3E] hover:bg-[#E4DEC8]'"
             @click="typeFilter = typeFilter === 'food' ? 'all' : 'food'"
           >
-            Food
+            Kitchen Dishes
           </button>
           <button
             type="button"
-            class="rounded-full px-3 py-1 text-xs font-medium transition"
-            :class="typeFilter === 'drink' ? 'bg-emerald-100 text-emerald-900' : 'bg-slate-100 text-slate-600'"
+            class="rounded-full px-3 py-1.5 text-xs font-semibold transition"
+            :class="typeFilter === 'drink' ? 'bg-[#F2C94C] text-[#1D4D3E] font-bold' : 'bg-[#EFEAD8] text-[#1D4D3E] hover:bg-[#E4DEC8]'"
             @click="typeFilter = typeFilter === 'drink' ? 'all' : 'drink'"
           >
-            Drinks
+            Beverages
           </button>
           <button
             v-if="favoritesOnly"
             type="button"
-            class="rounded-full bg-rose-50 px-3 py-1 text-xs font-medium text-rose-700"
+            class="rounded-full bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700"
             @click="favoritesOnly = false"
           >
             Saved Only ×
           </button>
         </div>
 
-        <!-- Green Hero Featured Banner -->
-        <section
-          aria-label="Featured chef special banner"
-          class="relative mb-4 overflow-hidden rounded-[24px] bg-gradient-to-br from-emerald-600 via-emerald-700 to-emerald-950 px-4 py-4 text-white shadow-[0_12px_28px_rgba(6,95,70,0.22)] sm:px-7 sm:py-6"
-        >
-          <!-- Subtle glass sheen + watermark silhouettes -->
-          <div class="pointer-events-none absolute -right-12 -top-12 size-44 rounded-full bg-white/10 blur-2xl"></div>
-          <UtensilsCrossed :size="105" class="pointer-events-none -bottom-6 -left-4 absolute rotate-12 text-white/10" />
-          <ChefHat :size="82" class="pointer-events-none -top-5 left-1/3 absolute -rotate-12 text-white/10" />
+        <!-- Bento Hero Spotlight (Editorial Cream + Deep Pine Green + Golden Today's Choice Card) -->
+        <section v-if="loadingMenu" class="mb-7 grid gap-5 lg:grid-cols-[1.1fr_1.35fr]" aria-label="Loading featured dish">
+          <div class="hidden animate-pulse flex-col justify-between rounded-[28px] border border-[#DFD7C1] bg-[#FAF7EE] p-7 lg:flex">
+            <div class="space-y-4">
+              <div class="h-10 w-4/5 rounded-xl bg-[#E4DEC8]"></div>
+              <div class="h-10 w-3/5 rounded-xl bg-[#F2C94C]/55"></div>
+              <div class="h-4 w-5/6 rounded-lg bg-[#EAE3CC]"></div>
+              <div class="h-10 w-40 rounded-full bg-[#1D4D3E]/25"></div>
+            </div>
+            <div class="h-16 rounded-2xl bg-[#EFEAD8]"></div>
+          </div>
+          <div class="animate-pulse overflow-hidden rounded-[28px] bg-[#F2C94C]/70 p-6 sm:p-7">
+            <div class="flex items-center justify-between gap-4">
+              <div class="flex-1 space-y-3">
+                <div class="h-5 w-28 rounded-full bg-[#1D4D3E]/15"></div>
+                <div class="h-8 w-3/4 rounded-xl bg-[#1D4D3E]/20"></div>
+                <div class="h-9 w-40 rounded-full bg-[#1D4D3E]/25"></div>
+              </div>
+              <div class="size-28 shrink-0 rounded-3xl bg-[#FAF7EE]/60 sm:size-44"></div>
+            </div>
+          </div>
+        </section>
 
-          <div class="relative z-10 flex items-center justify-between gap-2">
-            <div class="min-w-0 max-w-[58%] sm:max-w-[56%]">
-              <span class="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-emerald-50 backdrop-blur-xs">
-                Fresh Kitchen · QR Dine-In
-              </span>
-              <h2 class="mt-2 text-[17px] font-bold leading-snug tracking-tight text-white sm:text-2xl">
-                Enjoy Chef Specials<br />Fresh to Table!
-              </h2>
-              <button
-                type="button"
-                class="mt-3 inline-flex items-center gap-1.5 rounded-full bg-slate-950 px-4 py-2 text-xs font-semibold text-white shadow-md transition hover:bg-slate-800 active:scale-95"
-                @click="scrollToRecommended"
-              >
-                <span>Order Now</span>
-                <ArrowRight :size="13" />
-              </button>
+        <section v-else class="mb-7 grid gap-5 lg:grid-cols-[1.05fr_1.35fr]" aria-label="Featured chef spotlight">
+          <!-- Left Editorial Intro & Active Table Session (Desktop Hero) -->
+          <div class="hidden flex-col justify-between gap-5 rounded-[28px] border border-[#DFD7C1] bg-[#FAF7EE] p-6 shadow-2xs lg:flex">
+            <div>
+              <span class="text-[11px] font-bold uppercase tracking-[0.16em] text-[#5A6B62]">Contactless QR Dining</span>
+              <h1 class="mt-2 font-display text-[34px] font-extrabold leading-[1.12] tracking-[-0.03em] text-[#1D4D3E]">
+                The Fresh <span class="inline-block -rotate-1 rounded-xl bg-[#F2C94C] px-2.5 py-0.5 text-[#1D4D3E]">#1 Choice</span><br />
+                For Your Table.
+              </h1>
+              <p class="mt-3 max-w-md text-xs leading-relaxed text-[#5A6B62] sm:text-sm">
+                Tap any dish below to customize sides, write kitchen notes, and send straight to our chefs without waiting.
+              </p>
+
+              <div class="mt-5 flex flex-wrap items-center gap-2.5">
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-2 rounded-full bg-[#1D4D3E] px-5 py-2.5 text-xs font-bold text-[#FAF7EE] shadow-sm transition hover:bg-[#14372C] active:scale-95"
+                  @click="menuGridEl?.scrollIntoView({ behavior: 'smooth', block: 'start' })"
+                >
+                  <span>Explore Menu</span>
+                  <ArrowRight :size="14" />
+                </button>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 rounded-full border border-[#DFD7C1] bg-white px-4 py-2.5 text-xs font-semibold text-[#1D4D3E] transition hover:border-[#1D4D3E]/40"
+                  @click="qrModalOpen = true"
+                >
+                  <QrCode :size="14" />
+                  <span>{{ activeTable ? `Table ${activeTable.table_number}` : 'Select Table QR' }}</span>
+                </button>
+              </div>
             </div>
 
-            <div class="relative flex shrink-0 items-center justify-center pr-1">
-              <div class="pointer-events-none absolute -inset-2 rounded-full bg-white/20 blur-xl"></div>
-              <img
-                :src="heroBannerDish.image"
-                :alt="heroBannerDish.name"
-                class="relative h-28 w-28 scale-105 object-contain drop-shadow-[0_14px_22px_rgba(0,0,0,0.35)] sm:h-36 sm:w-36"
-                :class="heroBannerDish.hasCustomPhoto ? 'rounded-2xl object-cover' : ''"
-              />
-              <div class="absolute -bottom-1.5 -left-3 rounded-2xl bg-white px-2.5 py-1 text-center shadow-lg ring-1 ring-emerald-900/5 whitespace-nowrap">
-                <span class="block text-[8px] font-bold uppercase leading-none tracking-wider text-slate-400">Table</span>
-                <span class="block text-[11px] font-extrabold leading-tight text-emerald-800 sm:text-xs">
-                  {{ activeTable?.table_number || 'QR' }}
-                </span>
+            <!-- Bottom Companion Status Strip -->
+            <button
+              v-if="placedOrder"
+              type="button"
+              class="flex items-center justify-between gap-3 rounded-2xl border border-[#DFD7C1] bg-[#EFEAD8]/75 p-3.5 text-left transition hover:bg-[#EFEAD8]"
+              @click="router.push({ path: '/preview', query: { order: placedOrder.order_number } })"
+            >
+              <div class="min-w-0">
+                <p class="text-[10px] font-bold uppercase tracking-wider text-[#1D4D3E]">{{ statusBadgeLabel(placedOrder.status) }}</p>
+                <p class="truncate text-xs font-bold text-[#1D3B30]">{{ placedOrder.order_number }}</p>
+              </div>
+              <ChevronRight :size="16" class="shrink-0 text-[#1D4D3E]" />
+            </button>
+
+            <div v-else class="flex items-center justify-between gap-3 rounded-2xl border border-[#DFD7C1] bg-[#EFEAD8]/65 p-3.5">
+              <div>
+                <p class="text-xs font-bold text-[#1D4D3E]">
+                  {{ activeTable ? `Table ${activeTable.table_number} · ${activeTable.zone}` : 'Link your Table QR' }}
+                </p>
+                <p class="text-[11px] text-[#5A6B62] tabular-nums">
+                  {{ cartCount }} item{{ cartCount === 1 ? '' : 's' }} in cart · ${{ cartSubtotal.toFixed(2) }}
+                </p>
+              </div>
+              <button
+                type="button"
+                class="rounded-full bg-[#1D4D3E] px-3.5 py-2 text-xs font-semibold text-[#FAF7EE] transition hover:bg-[#14372C]"
+                @click="cartOpen = true"
+              >
+                Checkout
+              </button>
+            </div>
+          </div>
+
+          <!-- Right Featured Dish Spotlight Card (Signature Saffron Gold + Deep Pine Green Accents) -->
+          <div class="relative overflow-hidden rounded-[28px] bg-[#F2C94C] p-5 text-[#1D4D3E] shadow-[0_18px_40px_-16px_rgba(29,77,62,0.22)] sm:p-7">
+            <div class="pointer-events-none absolute -right-10 -top-10 size-52 rounded-full border-[26px] border-[#1D4D3E]/[0.06]"></div>
+            <div class="pointer-events-none absolute -bottom-14 -left-10 size-44 rounded-full bg-white/30 blur-2xl"></div>
+
+            <div class="relative z-10 flex h-full items-center justify-between gap-4">
+              <div class="flex min-w-0 max-w-[60%] flex-col justify-between">
+                <div>
+                  <span class="inline-flex items-center gap-1.5 rounded-full bg-[#1D4D3E] px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-[#F2C94C]">
+                    <Sparkles :size="11" />
+                    Today's Choice
+                  </span>
+
+                  <h2 class="mt-3 font-display text-xl font-extrabold leading-[1.12] tracking-[-0.025em] text-[#1D4D3E] sm:text-3xl">
+                    {{ heroBannerDish.name }}
+                  </h2>
+                  <p class="mt-1.5 hidden text-xs leading-relaxed text-[#1D4D3E]/80 sm:block sm:text-sm">
+                    Chef-recommended highlight from our kitchen — {{ availableDishesCount }} fresh items available today.
+                  </p>
+                </div>
+
+                <div class="mt-4 flex flex-wrap items-center gap-2.5">
+                  <button
+                    type="button"
+                    class="inline-flex items-center gap-2 rounded-full bg-[#1D4D3E] px-4 py-2 text-xs font-bold text-[#FAF7EE] shadow-md transition hover:bg-[#14372C] active:scale-95 sm:px-5 sm:py-2.5 sm:text-sm"
+                    @click="scrollToRecommended"
+                  >
+                    <span>Order Now</span>
+                    <span v-if="heroBannerDish.price" class="rounded-full bg-[#F2C94C] px-2 py-0.5 text-[11px] font-extrabold text-[#1D4D3E] tabular-nums">
+                      ${{ Number(heroBannerDish.price).toFixed(2) }}
+                    </span>
+                    <ArrowRight :size="14" />
+                  </button>
+                </div>
+              </div>
+
+              <div class="relative flex shrink-0 items-center justify-center">
+                <div class="pointer-events-none absolute -inset-3 rounded-full bg-white/40 blur-xl"></div>
+                <img
+                  :src="heroBannerDish.image"
+                  :alt="heroBannerDish.name"
+                  class="relative h-28 w-28 object-contain drop-shadow-[0_18px_24px_rgba(29,77,62,0.3)] transition duration-500 hover:scale-105 sm:h-48 sm:w-48"
+                  :class="heroBannerDish.hasCustomPhoto ? 'rounded-2xl object-cover' : ''"
+                  @error="onImageError($event, heroBannerDish.fallbackImage)"
+                />
               </div>
             </div>
           </div>
         </section>
 
-        <!-- Live Placed Order Strip -->
+        <!-- Mobile Placed Order Strip -->
         <button
           v-if="placedOrder"
           type="button"
-          class="mb-4 flex w-full min-w-0 items-center justify-between gap-3 rounded-2xl border border-emerald-200/80 bg-[#EAF3EC] px-4 py-2.5 text-left transition hover:bg-[#DCEBE1]"
+          class="mb-4 flex w-full items-center justify-between gap-3 rounded-2xl border border-[#1D4D3E]/25 bg-[#FAF7EE] px-4 py-2.5 text-left transition hover:bg-white lg:hidden"
           @click="router.push({ path: '/preview', query: { order: placedOrder.order_number } })"
         >
           <div class="flex min-w-0 items-center gap-2.5">
-            <span class="grid size-8 shrink-0 place-items-center rounded-full bg-emerald-700 text-white">
+            <span class="grid size-8 shrink-0 place-items-center rounded-full bg-[#1D4D3E] text-[#F2C94C]">
               <ChefHat :size="15" />
             </span>
             <div class="min-w-0">
-              <p class="truncate text-xs font-bold text-slate-900">{{ placedOrder.order_number }} · {{ statusBadgeLabel(placedOrder.status) }}</p>
-              <p class="truncate text-[11px] text-emerald-800">Tap to track live kitchen status</p>
+              <p class="truncate text-xs font-bold text-[#1D4D3E]">{{ placedOrder.order_number }} · {{ statusBadgeLabel(placedOrder.status) }}</p>
+              <p class="truncate text-[11px] text-[#5A6B62]">Tap to track live kitchen status</p>
             </div>
           </div>
-          <ChevronRight :size="16" class="shrink-0 text-emerald-800" />
+          <ChevronRight :size="16" class="shrink-0 text-[#1D4D3E]" />
         </button>
 
-        <!-- Horizontal Rounded Square Category Chips (Full Unclipped Labels) -->
-        <section class="mb-4 w-full max-w-full overflow-hidden" aria-label="Menu categories">
-          <div class="flex w-full gap-2.5 overflow-x-auto pb-1 scrollbar-none">
+        <!-- Sleek Category Pill Rail ("What are you craving of?" pill strip style) -->
+        <section class="mb-5 w-full max-w-full overflow-hidden" aria-label="Menu categories">
+          <div v-if="loadingMenu" class="flex w-full gap-2 overflow-hidden pb-1">
+            <div
+              v-for="n in 6"
+              :key="`cat-skel-${n}`"
+              class="h-11 shrink-0 animate-pulse rounded-full border border-[#DFD7C1] bg-[#FAF7EE]/80 px-4"
+              :class="n === 1 ? 'w-24 bg-[#1D4D3E]/20' : 'w-32'"
+            ></div>
+          </div>
+          <div v-else class="flex w-full gap-2 overflow-x-auto pb-1 scrollbar-none">
             <button
               v-for="cat in categoryOptions"
               :key="cat.name"
               type="button"
-              class="flex min-w-[84px] shrink-0 flex-col items-center justify-between gap-1.5 rounded-2xl border px-3 py-2 transition sm:min-w-[96px] sm:py-2.5"
+              class="inline-flex shrink-0 items-center gap-2 rounded-full border py-1.5 pl-1.5 pr-3.5 text-xs font-semibold transition"
               :class="
                 selectedCategory === cat.name
-                  ? 'border-emerald-700 bg-emerald-700 text-white shadow-[0_8px_18px_rgba(4,120,87,0.22)]'
-                  : 'border-slate-200/80 bg-white text-slate-700 shadow-2xs hover:border-emerald-300 hover:bg-emerald-50/40'
+                  ? 'border-[#1D4D3E] bg-[#1D4D3E] text-[#FAF7EE] shadow-sm'
+                  : 'border-[#CFC6AC] bg-[#FAF7EE] text-[#1D4D3E] hover:border-[#1D4D3E] hover:bg-white'
               "
               @click="selectedCategory = cat.name; favoritesOnly = false"
             >
-              <div
-                class="grid size-10 place-items-center rounded-xl transition sm:size-11"
-                :class="selectedCategory === cat.name ? 'bg-white/15 text-white' : 'bg-[#EEF5F0] text-emerald-700'"
+              <span
+                class="grid size-8 shrink-0 place-items-center rounded-full transition"
+                :class="selectedCategory === cat.name ? 'bg-[#F2C94C] text-[#1D4D3E]' : 'bg-[#EFEAD8] text-[#1D4D3E]'"
               >
-                <LayoutGrid v-if="cat.isAll" :size="20" />
-                <img
-                  v-else
-                  :src="cat.thumb"
-                  :alt="cat.name"
-                  class="size-8 object-contain drop-shadow-xs sm:size-9"
-                />
-              </div>
-              <span class="whitespace-nowrap text-center text-[11px] font-semibold">
-                {{ cat.name }}
+                <LayoutGrid v-if="cat.isAll" :size="15" />
+                <img v-else :src="cat.thumb" :alt="cat.name" class="size-6 object-contain" />
+              </span>
+              <span class="whitespace-nowrap">{{ cat.name }}</span>
+              <span
+                class="rounded-full px-1.5 py-0.5 text-[10px] font-bold tabular-nums"
+                :class="selectedCategory === cat.name ? 'bg-white/20 text-[#FAF7EE]' : 'bg-[#EFEAD8] text-[#1D4D3E]'"
+              >
+                {{ cat.count }}
               </span>
             </button>
           </div>
         </section>
 
-        <!-- Recommended For You Section Heading -->
-        <div ref="menuGridEl" class="mb-3 flex items-center justify-between">
-          <div>
-            <h2 class="text-base font-bold tracking-tight text-slate-900 sm:text-lg">
-              {{ favoritesOnly ? 'Saved Favorites' : selectedCategory === 'All' ? 'Recommended For You' : selectedCategory }}
+        <!-- Section Title Bar -->
+        <div ref="menuGridEl" class="mb-4 flex items-center justify-between gap-2">
+          <div class="flex items-baseline gap-2.5">
+            <h2 class="font-display text-lg font-extrabold tracking-tight text-[#1D4D3E] sm:text-xl">
+              {{ favoritesOnly ? 'Saved Favorites' : selectedCategory === 'All' ? 'Explore Menu' : selectedCategory }}
             </h2>
+            <span v-if="loadingMenu" class="inline-flex items-center gap-1.5 text-xs font-semibold text-[#1D4D3E]">
+              <span class="size-3 animate-spin rounded-full border-2 border-[#1D4D3E] border-t-transparent"></span>
+              Syncing dishes...
+            </span>
+            <span v-else class="rounded-full bg-[#F2C94C]/55 px-2.5 py-0.5 text-[11px] font-bold text-[#1D4D3E] tabular-nums">
+              {{ filteredDishes.length }} dish{{ filteredDishes.length === 1 ? '' : 'es' }}
+            </span>
           </div>
-          <button
-            type="button"
-            class="inline-flex items-center gap-0.5 text-xs font-semibold text-emerald-700 hover:underline"
-            @click="selectedCategory = 'All'; searchQuery = ''; availabilityFilter = 'all'; typeFilter = 'all'; favoritesOnly = false"
-          >
-            See All
-          </button>
+
+          <div class="flex items-center gap-2">
+            <button
+              v-if="favoriteCount"
+              type="button"
+              class="inline-flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition"
+              :class="favoritesOnly ? 'bg-[#1D4D3E] text-[#FAF7EE]' : 'bg-[#FAF7EE] text-[#1D4D3E] ring-1 ring-[#DFD7C1] hover:bg-white'"
+              @click="favoritesOnly = !favoritesOnly"
+            >
+              <Heart :size="12" :class="favoritesOnly ? 'fill-[#F2C94C] text-[#F2C94C]' : 'fill-[#1D4D3E] text-[#1D4D3E]'" />
+              <span>Saved ({{ favoriteCount }})</span>
+            </button>
+
+            <button
+              v-if="selectedCategory !== 'All' || searchQuery || activeFilterCount"
+              type="button"
+              class="text-xs font-semibold text-[#1D4D3E] hover:underline"
+              @click="resetAllFilters"
+            >
+              Reset
+            </button>
+          </div>
         </div>
 
-        <!-- Loading / Error States -->
-        <div v-if="loadingMenu" role="status" class="mb-6 flex items-center justify-center gap-2.5 rounded-2xl border border-slate-200/70 bg-white p-12 text-sm font-medium text-slate-500">
-          <span class="size-4 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent"></span>
-          Loading fresh menu...
+        <!-- Skeleton Loading Grid / Error / Empty States -->
+        <div v-if="loadingMenu" role="status" aria-live="polite" class="space-y-4">
+          <div class="flex items-center justify-between rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] px-4 py-2.5 text-xs font-semibold text-[#1D4D3E]">
+            <span class="inline-flex items-center gap-2">
+              <span class="size-3.5 animate-spin rounded-full border-2 border-[#1D4D3E] border-t-transparent"></span>
+              Loading fresh kitchen menu...
+            </span>
+            <span class="hidden text-[11px] font-medium text-[#5A6B62] sm:inline">Fetching categories &amp; table availability</span>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
+            <div
+              v-for="n in 8"
+              :key="`dish-skel-${n}`"
+              class="flex animate-pulse flex-col rounded-[24px] border border-[#DFD7C1] bg-[#FAF7EE] p-2.5 shadow-2xs sm:p-3"
+            >
+              <div class="h-34 w-full rounded-[18px] bg-[#EAE3CC] sm:h-44"></div>
+              <div class="mt-3 space-y-2 px-1 pb-1">
+                <div class="h-4 w-3/4 rounded-md bg-[#E0D8BE]"></div>
+                <div class="h-3 w-full rounded-md bg-[#EFEAD8]"></div>
+                <div class="h-3 w-2/3 rounded-md bg-[#EFEAD8]"></div>
+                <div class="flex items-center justify-between pt-2">
+                  <div class="h-5 w-16 rounded-md bg-[#E0D8BE]"></div>
+                  <div class="h-8 w-8 rounded-full bg-[#F2C94C]/60 sm:w-16"></div>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
 
-        <div v-else-if="menuError" role="alert" class="mb-6 flex flex-col items-center gap-3 rounded-2xl border border-rose-200 bg-rose-50 p-8 text-center">
+        <div v-else-if="menuError" role="alert" class="mb-6 flex flex-col items-center gap-3 rounded-3xl border border-rose-200 bg-rose-50 p-10 text-center">
           <p class="text-sm font-semibold text-rose-700">{{ menuError }}</p>
-          <button type="button" class="rounded-full bg-emerald-700 px-5 py-2 text-xs font-semibold text-white hover:bg-emerald-800" @click="loadInitialData">
+          <button type="button" class="rounded-full bg-[#1D4D3E] px-5 py-2 text-xs font-semibold text-[#FAF7EE] hover:bg-[#14372C]" @click="loadInitialData">
             Try Again
           </button>
         </div>
 
         <div
           v-else-if="filteredDishes.length === 0"
-          class="rounded-2xl border border-slate-200/70 bg-white p-12 text-center shadow-2xs"
+          class="rounded-3xl border border-[#DFD7C1] bg-[#FAF7EE] p-14 text-center shadow-2xs"
         >
-          <UtensilsCrossed :size="28" class="mx-auto mb-2 text-slate-400" />
-          <p class="text-sm font-semibold text-slate-900">No dishes match your filter</p>
+          <UtensilsCrossed :size="28" class="mx-auto mb-2 text-[#5A6B62]" />
+          <p class="text-sm font-semibold text-[#1D4D3E]">No dishes match your filter</p>
           <button
             type="button"
-            class="mt-3 rounded-full bg-emerald-700 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-800"
-            @click="selectedCategory = 'All'; searchQuery = ''; availabilityFilter = 'all'; typeFilter = 'all'; favoritesOnly = false"
+            class="mt-3 rounded-full bg-[#1D4D3E] px-4 py-2 text-xs font-semibold text-[#FAF7EE] hover:bg-[#14372C]"
+            @click="resetAllFilters"
           >
-            Reset filters
+            Show all dishes
           </button>
         </div>
 
-        <!-- Crisp White Dish Cards (Tap Card to Open Detail & Order) -->
-        <div v-else class="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
+        <!-- Modern Menu Grid (Click Card -> Opens Rich Detail Sheet) -->
+        <div v-else class="grid grid-cols-2 gap-3.5 sm:grid-cols-3 sm:gap-5 lg:grid-cols-4">
           <article
             v-for="dish in filteredDishes"
             :key="dish.id"
             role="button"
             tabindex="0"
-            class="group flex min-w-0 cursor-pointer flex-col rounded-2xl border border-slate-200/80 bg-white p-2.5 shadow-[0_4px_14px_rgba(15,23,42,0.04)] transition hover:border-emerald-300 hover:shadow-[0_10px_24px_rgba(6,95,70,0.10)] active:scale-[0.99] sm:p-3"
+            class="group flex min-w-0 cursor-pointer flex-col rounded-[24px] border border-[#E2DAC2] bg-[#FCFBF7] p-2.5 shadow-[0_6px_22px_-8px_rgba(29,77,62,0.1)] transition duration-200 hover:-translate-y-0.5 hover:border-[#1D4D3E]/45 hover:bg-white hover:shadow-[0_14px_28px_-10px_rgba(29,77,62,0.2)] active:scale-[0.99] sm:p-3"
             :class="!dish.available ? 'opacity-70' : ''"
             @click="openDishDetail(dish)"
             @keydown.enter.prevent="openDishDetail(dish)"
           >
-            <!-- Food Image Stage -->
-            <div class="relative flex h-32 w-full items-center justify-center overflow-hidden rounded-xl bg-gradient-to-b from-[#F2F8F4] to-[#E2EFE7] p-2 sm:h-40">
-              <div class="pointer-events-none absolute size-24 rounded-full bg-white/55 blur-md"></div>
+            <!-- Food Studio Image Stage -->
+            <div class="relative flex h-34 w-full items-center justify-center overflow-hidden rounded-[18px] bg-gradient-to-b from-[#F4F0DF] to-[#E6DFC5] p-2 sm:h-44">
+              <div class="pointer-events-none absolute size-24 rounded-full bg-white/75 blur-lg"></div>
 
               <img
                 :src="dish.image"
                 :alt="dish.name"
+                loading="lazy"
                 class="relative z-10 max-h-full max-w-full object-contain transition duration-300 group-hover:scale-105"
                 :class="
                   dish.hasCustomPhoto
-                    ? 'size-full rounded-lg object-cover'
-                    : 'drop-shadow-[0_12px_16px_rgba(6,78,59,0.18)]'
+                    ? 'size-full rounded-xl object-cover'
+                    : 'drop-shadow-[0_12px_16px_rgba(29,77,62,0.18)]'
                 "
                 @error="onImageError($event, dish.fallbackImage)"
               />
 
-              <!-- Top-Left Floating Status / Rating Badge -->
+              <!-- Top-Left Category / Sold Out Badge -->
               <span
                 v-if="!dish.available"
-                class="absolute left-2 top-2 z-10 rounded-full bg-rose-600 px-2 py-0.5 text-[10px] font-bold text-white shadow-2xs"
+                class="absolute left-2 top-2 z-10 rounded-full bg-rose-600 px-2.5 py-0.5 text-[10px] font-bold text-white shadow-xs"
               >
                 Sold Out
               </span>
               <span
                 v-else
-                class="absolute left-2 top-2 z-10 inline-flex items-center gap-1 rounded-full bg-white/95 px-2 py-0.5 text-[10px] font-bold text-slate-800 shadow-2xs backdrop-blur-xs"
+                class="absolute left-2 top-2 z-10 rounded-full bg-[#FAF7EE]/95 px-2 py-0.5 text-[10px] font-semibold text-[#1D4D3E] ring-1 ring-[#DFD7C1] shadow-2xs backdrop-blur-md"
               >
-                <Star :size="10" class="fill-amber-400 text-amber-400" />
-                {{ dish.rating }}
+                {{ dish.category }}
               </span>
 
               <!-- Top-Right Favorite Heart -->
               <button
                 type="button"
                 aria-label="Toggle favorite"
-                class="absolute right-2 top-2 z-10 grid size-7 place-items-center rounded-full bg-white/95 text-slate-500 shadow-2xs backdrop-blur-xs transition hover:scale-105"
+                class="absolute right-2 top-2 z-10 grid size-7 place-items-center rounded-full bg-[#FAF7EE]/95 text-[#1D4D3E]/70 shadow-2xs backdrop-blur-md transition hover:scale-110"
                 @click.stop="favorites[dish.id] = !favorites[dish.id]"
               >
-                <Heart :size="13" :class="favorites[dish.id] ? 'fill-emerald-700 text-emerald-700' : 'text-slate-500'" />
+                <Heart :size="13" :class="favorites[dish.id] ? 'fill-[#1D4D3E] text-[#1D4D3E]' : 'text-[#5A6B62]'" />
               </button>
 
-              <!-- Bottom-Left Active Cart Counter -->
+              <!-- Active Cart Counter -->
               <span
                 v-if="dish.available && getCartQty(dish.id) > 0"
-                class="absolute bottom-2 left-2 z-10 rounded-full bg-emerald-700 px-2 py-0.5 text-[10px] font-bold text-white shadow-xs"
+                class="absolute bottom-2 left-2 z-10 rounded-full bg-[#F2C94C] px-2.5 py-0.5 text-[10px] font-extrabold text-[#1D4D3E] shadow-sm tabular-nums"
               >
                 {{ getCartQty(dish.id) }} in cart
               </span>
             </div>
 
-            <!-- Dish Title + 1-Line Description + Price & Order CTA -->
-            <div class="mt-2.5 flex min-w-0 flex-1 flex-col justify-between px-0.5">
+            <!-- Dish Details -->
+            <div class="mt-3 flex min-w-0 flex-1 flex-col justify-between px-1 pb-0.5">
               <div>
-                <h3 class="line-clamp-1 text-xs font-bold text-slate-900 sm:text-sm">
+                <h3 class="font-display line-clamp-1 text-[13px] font-bold tracking-tight text-[#1D4D3E] sm:text-sm">
                   {{ dish.name }}
                 </h3>
-                <p class="mt-0.5 line-clamp-1 text-[11px] text-slate-500">
+                <p class="mt-0.5 line-clamp-2 text-[11px] leading-relaxed text-[#5A6B62]">
                   {{ dish.description }}
                 </p>
               </div>
 
-              <div class="mt-2.5 flex items-center justify-between gap-2">
-                <span class="text-sm font-extrabold text-slate-900 sm:text-base">
+              <div class="mt-3 flex items-center justify-between gap-2">
+                <span class="text-sm font-extrabold text-[#1D4D3E] tabular-nums sm:text-base">
                   ${{ dish.price.toFixed(2) }}
                 </span>
-                <span class="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-1 text-[10px] font-bold text-emerald-800 transition group-hover:bg-emerald-700 group-hover:text-white">
-                  Order <ArrowRight :size="10" />
+                <span class="inline-flex size-8 items-center justify-center rounded-full bg-[#1D4D3E] text-[#FAF7EE] shadow-2xs transition group-hover:bg-[#F2C94C] group-hover:text-[#1D4D3E] sm:w-auto sm:gap-1 sm:px-3">
+                  <span class="hidden text-[11px] font-bold sm:inline">{{ dish.available ? 'View' : 'Info' }}</span>
+                  <ArrowRight :size="13" />
                 </span>
               </div>
             </div>
@@ -907,142 +1141,282 @@ function openFavoritesView() {
 
       <!-- ==================== VIEW 2: GUEST TABLE & ORDERS HUB ==================== -->
       <template v-else>
-        <header class="mb-6 flex items-center justify-between">
-          <h1 class="text-2xl font-bold tracking-tight text-slate-900">Table &amp; Orders</h1>
-          <button
-            type="button"
-            aria-label="Edit Table QR"
-            class="grid size-10 place-items-center rounded-full border border-slate-200/80 bg-white text-slate-800 shadow-2xs hover:bg-emerald-50 hover:text-emerald-800"
-            @click="qrModalOpen = true"
-          >
-            <Pencil :size="16" />
-          </button>
-        </header>
+        <div class="mx-auto max-w-xl">
+          <header class="mb-6 flex items-center justify-between">
+            <h1 class="font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E]">Table &amp; Orders</h1>
+            <button
+              type="button"
+              aria-label="Edit Table QR"
+              class="grid size-10 place-items-center rounded-full border border-[#DFD7C1] bg-[#FAF7EE] text-[#1D4D3E] shadow-2xs hover:bg-white"
+              @click="qrModalOpen = true"
+            >
+              <Pencil :size="16" />
+            </button>
+          </header>
 
-        <div class="mb-7 flex flex-col items-center text-center">
-          <div class="grid size-16 place-items-center rounded-full bg-emerald-700 text-white shadow-[0_8px_24px_rgba(4,120,87,0.22)]">
-            <QrCode :size="26" />
+          <div class="mb-7 flex flex-col items-center rounded-[28px] border border-[#DFD7C1] bg-[#FAF7EE] p-6 text-center shadow-2xs">
+            <div class="grid size-16 place-items-center rounded-full bg-[#1D4D3E] text-[#F2C94C] shadow-md">
+              <QrCode :size="26" />
+            </div>
+            <h2 class="mt-3 font-display text-xl font-extrabold tracking-tight text-[#1D4D3E]">
+              {{ activeTable ? `Table ${activeTable.table_number}` : 'Guest Table' }}
+            </h2>
+            <p class="mt-0.5 text-xs text-[#5A6B62]">
+              {{ activeTable ? `${activeTable.zone} · ${activeTable.qr_token}` : 'Scan a table QR to link your order' }}
+            </p>
           </div>
-          <h2 class="mt-3 text-xl font-bold text-slate-900">
-            {{ activeTable ? `Table ${activeTable.table_number}` : 'Guest Table' }}
-          </h2>
-          <p class="mt-0.5 text-xs text-slate-500">
-            {{ activeTable ? `${activeTable.zone} · ${activeTable.qr_token}` : 'Scan a table QR to link your order' }}
-          </p>
-        </div>
 
-        <div class="space-y-3">
-          <button
-            type="button"
-            class="flex w-full items-center gap-3.5 rounded-2xl border border-slate-200/70 bg-white px-4 py-3.5 text-left shadow-2xs transition hover:border-emerald-200 hover:bg-emerald-50/30"
-            @click="router.push(placedOrder ? `/preview?order=${placedOrder.order_number}` : '/preview')"
-          >
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-              <ShoppingBag :size="18" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <p class="text-sm font-bold text-slate-900">Your Orders</p>
-              <p class="truncate text-xs text-slate-500">
-                {{ placedOrder ? `Latest: ${placedOrder.order_number} (${statusBadgeLabel(placedOrder.status)})` : 'Track kitchen status & details' }}
-              </p>
-            </div>
-            <ChevronRight :size="16" class="shrink-0 text-slate-400" />
-          </button>
+          <div class="space-y-3">
+            <button
+              type="button"
+              class="flex w-full items-center gap-3.5 rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] px-4 py-3.5 text-left shadow-2xs transition hover:border-[#1D4D3E]/40 hover:bg-white"
+              @click="router.push(placedOrder ? `/preview?order=${placedOrder.order_number}` : '/preview')"
+            >
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F2C94C]/45 text-[#1D4D3E]">
+                <ShoppingBag :size="18" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-bold text-[#1D4D3E]">Your Orders</p>
+                <p class="truncate text-xs text-[#5A6B62]">
+                  {{ placedOrder ? `Latest: ${placedOrder.order_number} (${statusBadgeLabel(placedOrder.status)})` : 'Track kitchen status & details' }}
+                </p>
+              </div>
+              <ChevronRight :size="16" class="shrink-0 text-[#5A6B62]" />
+            </button>
 
-          <button
-            type="button"
-            class="flex w-full items-center gap-3.5 rounded-2xl border border-slate-200/70 bg-white px-4 py-3.5 text-left shadow-2xs transition hover:border-emerald-200 hover:bg-emerald-50/30"
-            @click="openFavoritesView"
-          >
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-              <Heart :size="18" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <p class="text-sm font-bold text-slate-900">Saved</p>
-              <p class="truncate text-xs text-slate-500">
-                {{ favoriteCount }} saved favorite dish(es)
-              </p>
-            </div>
-            <ChevronRight :size="16" class="shrink-0 text-slate-400" />
-          </button>
+            <button
+              type="button"
+              class="flex w-full items-center gap-3.5 rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] px-4 py-3.5 text-left shadow-2xs transition hover:border-[#1D4D3E]/40 hover:bg-white"
+              @click="openFavoritesView"
+            >
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F2C94C]/45 text-[#1D4D3E]">
+                <Heart :size="18" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-bold text-[#1D4D3E]">Saved Dishes</p>
+                <p class="truncate text-xs text-[#5A6B62]">
+                  {{ favoriteCount }} saved favorite dish(es)
+                </p>
+              </div>
+              <ChevronRight :size="16" class="shrink-0 text-[#5A6B62]" />
+            </button>
 
-          <button
-            type="button"
-            class="flex w-full items-center gap-3.5 rounded-2xl border border-slate-200/70 bg-white px-4 py-3.5 text-left shadow-2xs transition hover:border-emerald-200 hover:bg-emerald-50/30"
-            @click="qrModalOpen = true"
-          >
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-              <MapPin :size="18" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <p class="text-sm font-bold text-slate-900">Table QR Address</p>
-              <p class="truncate text-xs text-slate-500">
-                {{ activeTable ? `${activeTable.table_number} · ${activeTable.name || activeTable.zone}` : 'Tap to choose your table' }}
-              </p>
-            </div>
-            <ChevronRight :size="16" class="shrink-0 text-slate-400" />
-          </button>
+            <button
+              type="button"
+              class="flex w-full items-center gap-3.5 rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] px-4 py-3.5 text-left shadow-2xs transition hover:border-[#1D4D3E]/40 hover:bg-white"
+              @click="qrModalOpen = true"
+            >
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F2C94C]/45 text-[#1D4D3E]">
+                <MapPin :size="18" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-bold text-[#1D4D3E]">Table QR Pass</p>
+                <p class="truncate text-xs text-[#5A6B62]">
+                  {{ activeTable ? `${activeTable.table_number} · ${activeTable.name || activeTable.zone}` : 'Tap to choose your table' }}
+                </p>
+              </div>
+              <ChevronRight :size="16" class="shrink-0 text-[#5A6B62]" />
+            </button>
 
-          <router-link
-            :to="isStaffLoggedIn ? '/admin' : '/login'"
-            class="flex w-full items-center gap-3.5 rounded-2xl border border-slate-200/70 bg-white px-4 py-3.5 text-left shadow-2xs transition hover:border-emerald-200 hover:bg-emerald-50/30"
-          >
-            <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-emerald-50 text-emerald-700">
-              <ShieldCheck :size="18" />
-            </span>
-            <div class="min-w-0 flex-1">
-              <p class="text-sm font-bold text-slate-900">{{ isStaffLoggedIn ? 'Staff Portal' : 'Staff Sign In' }}</p>
-              <p class="truncate text-xs text-slate-500">Access Admin, Waiter, Kitchen or Cashier tools</p>
-            </div>
-            <ChevronRight :size="16" class="shrink-0 text-slate-400" />
-          </router-link>
+            <router-link
+              :to="isStaffLoggedIn ? '/admin' : '/login'"
+              class="flex w-full items-center gap-3.5 rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] px-4 py-3.5 text-left shadow-2xs transition hover:border-[#1D4D3E]/40 hover:bg-white"
+            >
+              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F2C94C]/45 text-[#1D4D3E]">
+                <ShieldCheck :size="18" />
+              </span>
+              <div class="min-w-0 flex-1">
+                <p class="text-sm font-bold text-[#1D4D3E]">{{ isStaffLoggedIn ? 'Staff Portal' : 'Staff Sign In' }}</p>
+                <p class="truncate text-xs text-[#5A6B62]">Access Admin, Waiter, Kitchen or Cashier tools</p>
+              </div>
+              <ChevronRight :size="16" class="shrink-0 text-[#5A6B62]" />
+            </router-link>
+          </div>
         </div>
       </template>
+    </main>
+
+    <!-- ==================== PAGE FOOTER ==================== -->
+    <footer class="border-t border-[#15392E] bg-[#1D4D3E] pb-24 text-[#EFEAD8] md:pb-0">
+      <div class="mx-auto max-w-6xl px-4 py-8 sm:px-6 sm:py-10">
+        <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
+          <!-- Brand & Active Table Summary -->
+          <div class="sm:col-span-2">
+            <div class="flex items-center gap-2.5">
+              <div class="grid size-9 place-items-center rounded-xl bg-[#F2C94C] text-[#1D4D3E] shadow-sm">
+                <UtensilsCrossed :size="17" />
+              </div>
+              <div>
+                <p class="font-display text-sm font-extrabold tracking-tight text-white">SavoryTable</p>
+                <p class="text-[10px] font-semibold uppercase tracking-widest text-[#F2C94C]">Digital Table Ordering</p>
+              </div>
+            </div>
+            <p class="mt-3 max-w-md text-xs leading-relaxed text-[#EFEAD8]/80">
+              Browse freshly prepared dishes, customize sauces and kitchen notes, and send orders directly to your dining table pass.
+            </p>
+            <div class="mt-4 flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                class="inline-flex items-center gap-1.5 rounded-full border border-[#F2C94C]/40 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
+                @click="qrModalOpen = true"
+              >
+                <QrCode :size="13" class="text-[#F2C94C]" />
+                <span>{{ activeTable ? `Table ${activeTable.table_number} (${activeTable.zone})` : 'Select Table QR' }}</span>
+              </button>
+              <span
+                v-if="!loadingMenu"
+                class="inline-flex items-center gap-1.5 rounded-full bg-[#F2C94C]/15 px-3 py-1.5 text-[11px] font-semibold text-[#F2C94C] tabular-nums"
+              >
+                <span class="size-1.5 rounded-full bg-[#F2C94C]"></span>
+                {{ availableDishesCount }} available items
+              </span>
+            </div>
+          </div>
+
+          <!-- Guest Navigation -->
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#F2C94C]">Guest Dining</p>
+            <ul class="mt-3 space-y-2 text-xs font-semibold text-[#EFEAD8]/85">
+              <li>
+                <button
+                  type="button"
+                  class="transition hover:text-[#F2C94C]"
+                  @click="activeTab = 'menu'; resetAllFilters(); scrollToTop()"
+                >
+                  Explore Menu
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="transition hover:text-[#F2C94C]"
+                  @click="router.push(placedOrder ? `/preview?order=${placedOrder.order_number}` : '/preview')"
+                >
+                  Track Kitchen Order
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="transition hover:text-[#F2C94C]"
+                  @click="qrModalOpen = true"
+                >
+                  Switch Table QR Pass
+                </button>
+              </li>
+              <li>
+                <router-link to="/qr-codes" class="transition hover:text-[#F2C94C]">
+                  Printable Table QR Sheet
+                </router-link>
+              </li>
+            </ul>
+          </div>
+
+          <!-- Order & Staff Access -->
+          <div>
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#F2C94C]">Quick Actions</p>
+            <ul class="mt-3 space-y-2 text-xs font-semibold text-[#EFEAD8]/85">
+              <li>
+                <button
+                  type="button"
+                  class="inline-flex items-center gap-1.5 transition hover:text-[#F2C94C]"
+                  @click="cartOpen = true"
+                >
+                  <span>My Cart</span>
+                  <span v-if="cartCount" class="rounded-full bg-[#F2C94C] px-1.5 py-0.5 text-[10px] font-bold text-[#1D4D3E] tabular-nums">
+                    {{ cartCount }}
+                  </span>
+                </button>
+              </li>
+              <li>
+                <button
+                  type="button"
+                  class="transition hover:text-[#F2C94C]"
+                  @click="activeTab = 'hub'; scrollToTop()"
+                >
+                  Table &amp; Orders Hub
+                </button>
+              </li>
+              <li>
+                <router-link :to="isStaffLoggedIn ? '/admin' : '/login'" class="inline-flex items-center gap-1 transition hover:text-[#F2C94C]">
+                  <ShieldCheck :size="13" class="text-[#F2C94C]" />
+                  <span>{{ isStaffLoggedIn ? 'Staff Operations Portal' : 'Staff Sign In' }}</span>
+                </router-link>
+              </li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="mt-8 flex flex-col items-start justify-between gap-3 border-t border-white/15 pt-5 text-[11px] text-[#EFEAD8]/75 sm:flex-row sm:items-center">
+          <p>&copy; {{ currentYear }} SavoryTable · Contactless QR Dine-In</p>
+          <button
+            type="button"
+            class="inline-flex items-center gap-1 rounded-full bg-[#F2C94C] px-3.5 py-1 text-[11px] font-bold text-[#1D4D3E] transition hover:bg-[#eab92e]"
+            @click="scrollToTop"
+          >
+            Back to top
+          </button>
+        </div>
+      </div>
+    </footer>
+
+    <!-- Mobile Floating Cart Action Bar -->
+    <div
+      v-if="cartCount > 0 && !cartOpen && !selectedDish"
+      class="fixed inset-x-4 bottom-20 z-30 md:hidden"
+    >
+      <button
+        type="button"
+        class="flex w-full items-center justify-between rounded-full bg-[#1D4D3E] px-5 py-3 text-xs font-bold text-[#FAF7EE] shadow-[0_12px_28px_rgba(29,77,62,0.38)] transition hover:bg-[#14372C] active:scale-[0.99]"
+        @click="cartOpen = true"
+      >
+        <span class="inline-flex items-center gap-2">
+          <ShoppingCart :size="15" class="text-[#F2C94C]" />
+          <span>Review Order ({{ cartCount }})</span>
+        </span>
+        <span class="inline-flex items-center gap-1 tabular-nums">
+          ${{ cartSubtotal.toFixed(2) }}
+          <ArrowRight :size="14" />
+        </span>
+      </button>
     </div>
 
-    <!-- Clean Bottom App Navigation Bar -->
-    <footer
-      class="fixed inset-x-0 bottom-0 z-40 border-t border-slate-200/85 bg-white/95 shadow-[0_-6px_24px_rgba(15,23,42,0.06)] backdrop-blur-md"
+    <!-- Mobile Floating Frosted App Dock -->
+    <div
+      class="fixed inset-x-3 bottom-2.5 z-40 rounded-full border border-[#DFD7C1] bg-[#FAF7EE]/95 shadow-[0_10px_30px_rgba(29,77,62,0.16)] backdrop-blur-xl md:hidden"
       style="padding-bottom: env(safe-area-inset-bottom, 0px);"
     >
-      <nav
-        aria-label="Customer ordering navigation"
-        class="mx-auto grid max-w-4xl grid-cols-5 px-2 py-1.5"
-      >
+      <nav aria-label="Customer ordering navigation" class="grid grid-cols-5 px-2 py-1.5">
         <button
           type="button"
-          class="relative flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition"
-          :class="activeTab === 'menu' ? 'text-emerald-700' : 'text-slate-400 hover:text-slate-700'"
+          class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-[10px] font-semibold transition"
+          :class="activeTab === 'menu' ? 'bg-[#1D4D3E] text-[#FAF7EE] shadow-xs' : 'text-[#5A6B62] hover:text-[#1D4D3E]'"
           @click="activeTab = 'menu'; favoritesOnly = false"
         >
-          <span
-            v-if="activeTab === 'menu'"
-            class="absolute top-0 h-0.5 w-6 rounded-full bg-emerald-700"
-          ></span>
-          <Home :size="19" :stroke-width="activeTab === 'menu' ? 2.4 : 1.9" />
+          <Home :size="18" :stroke-width="activeTab === 'menu' ? 2.4 : 1.9" />
           <span>Home</span>
         </button>
 
         <button
           type="button"
-          class="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-400 transition hover:text-emerald-700"
+          class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-[10px] font-semibold text-[#5A6B62] transition hover:text-[#1D4D3E]"
           @click="router.push(placedOrder ? `/preview?order=${placedOrder.order_number}` : '/preview')"
         >
-          <Compass :size="19" />
+          <Compass :size="18" />
           <span>Orders</span>
         </button>
 
         <button
           type="button"
-          class="relative flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition"
-          :class="cartCount > 0 ? 'text-emerald-700' : 'text-slate-400 hover:text-slate-700'"
+          class="relative flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-[10px] font-semibold transition"
+          :class="cartCount > 0 ? 'text-[#1D4D3E]' : 'text-[#5A6B62] hover:text-[#1D4D3E]'"
           @click="cartOpen = true"
         >
           <div class="relative">
-            <ShoppingCart :size="19" />
+            <ShoppingCart :size="18" />
             <span
               v-if="cartCount > 0"
-              class="absolute -right-2.5 -top-1.5 grid min-w-[16px] h-4 place-items-center rounded-full bg-emerald-700 px-1 text-[9px] font-bold text-white ring-2 ring-white"
+              class="absolute -right-2.5 -top-1.5 grid h-4 min-w-[16px] place-items-center rounded-full bg-[#F2C94C] px-1 text-[9px] font-extrabold text-[#1D4D3E] ring-2 ring-[#FAF7EE] tabular-nums"
             >
               {{ cartCount }}
             </span>
@@ -1052,30 +1426,26 @@ function openFavoritesView() {
 
         <button
           type="button"
-          class="flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold text-slate-400 transition hover:text-emerald-700"
+          class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-[10px] font-semibold text-[#5A6B62] transition hover:text-[#1D4D3E]"
           @click="qrModalOpen = true"
         >
-          <QrCode :size="19" />
+          <QrCode :size="18" />
           <span>Table QR</span>
         </button>
 
         <button
           type="button"
-          class="relative flex flex-col items-center justify-center gap-0.5 py-1 text-[10px] font-semibold transition"
-          :class="activeTab === 'hub' ? 'text-emerald-700' : 'text-slate-400 hover:text-slate-700'"
+          class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-[10px] font-semibold transition"
+          :class="activeTab === 'hub' ? 'bg-[#1D4D3E] text-[#FAF7EE] shadow-xs' : 'text-[#5A6B62] hover:text-[#1D4D3E]'"
           @click="activeTab = 'hub'"
         >
-          <span
-            v-if="activeTab === 'hub'"
-            class="absolute top-0 h-0.5 w-6 rounded-full bg-emerald-700"
-          ></span>
-          <UserRound :size="19" :stroke-width="activeTab === 'hub' ? 2.4 : 1.9" />
+          <UserRound :size="18" :stroke-width="activeTab === 'hub' ? 2.4 : 1.9" />
           <span>Profile</span>
         </button>
       </nav>
-    </footer>
+    </div>
 
-    <!-- Enhanced Dish Details Card Modal -->
+    <!-- Dish Details & Customization Sheet Modal -->
     <div
       v-if="selectedDish"
       class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/50 backdrop-blur-xs sm:items-center sm:p-4"
@@ -1083,9 +1453,8 @@ function openFavoritesView() {
     >
       <div class="relative flex max-h-[94dvh] w-full max-w-lg flex-col overflow-hidden rounded-t-[32px] bg-white shadow-2xl sm:rounded-[32px]">
         <!-- Elevated Image Hero Stage -->
-        <div class="relative flex h-64 shrink-0 items-center justify-center overflow-hidden bg-gradient-to-b from-[#DDF0E5] via-[#ECF6F0] to-[#E1EFE6] px-6 pb-10 pt-8 sm:h-72">
-          <!-- Soft Radial Halo Behind Dish -->
-          <div class="pointer-events-none absolute size-52 rounded-full bg-white/65 blur-xl sm:size-60"></div>
+        <div class="relative flex h-64 shrink-0 items-center justify-center overflow-hidden bg-gradient-to-b from-[#EAE3CC] via-[#F3EFE2] to-[#E5DEC8] px-6 pb-10 pt-8 sm:h-72">
+          <div class="pointer-events-none absolute size-52 rounded-full bg-white/70 blur-xl sm:size-60"></div>
 
           <button
             type="button"
@@ -1130,17 +1499,16 @@ function openFavoritesView() {
           </span>
         </div>
 
-        <!-- Curved White Detail Sheet -->
-        <div class="relative z-10 -mt-6 flex-1 space-y-5 overflow-y-auto rounded-t-[32px] bg-white px-5 pb-6 pt-3 shadow-[0_-12px_28px_rgba(6,78,59,0.08)]">
+        <!-- Curved Warm Ivory Detail Sheet -->
+        <div class="relative z-10 -mt-6 flex-1 space-y-5 overflow-y-auto rounded-t-[32px] bg-[#FAF7EE] px-5 pb-6 pt-3 shadow-[0_-12px_28px_rgba(29,77,62,0.1)]">
           <div class="mx-auto h-1 w-10 rounded-full bg-slate-200"></div>
 
-          <!-- Title + Unit Price + Pill Stepper -->
           <div class="flex items-start justify-between gap-3">
             <div class="min-w-0">
-              <h2 class="text-xl font-bold leading-snug tracking-tight text-slate-900 sm:text-2xl">
+              <h2 class="text-xl font-extrabold leading-snug tracking-tight text-slate-900 sm:text-2xl">
                 {{ selectedDish.name }}
               </h2>
-              <p class="mt-1 text-lg font-extrabold tracking-tight text-emerald-700">
+              <p class="mt-1 text-lg font-extrabold tracking-tight text-emerald-700 tabular-nums">
                 ${{ selectedDish.price.toFixed(2) }}
                 <span class="ml-1 text-xs font-medium text-slate-400">per serving</span>
               </p>
@@ -1155,7 +1523,7 @@ function openFavoritesView() {
               >
                 <Minus :size="13" />
               </button>
-              <span class="min-w-[20px] text-center text-sm font-bold text-slate-900">{{ detailQty }}</span>
+              <span class="min-w-[20px] text-center text-sm font-bold text-slate-900 tabular-nums">{{ detailQty }}</span>
               <button
                 type="button"
                 aria-label="Increase quantity"
@@ -1167,25 +1535,21 @@ function openFavoritesView() {
             </div>
           </div>
 
-          <!-- 3-Column Stat Pills -->
+          <!-- 3 Truthful Dish Metadata Pills -->
           <div class="grid grid-cols-3 gap-2.5">
             <div class="rounded-2xl border border-emerald-100/90 bg-[#F4F9F6] px-2.5 py-2.5 text-center">
-              <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Rating</p>
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Category</p>
+              <p class="mt-1 truncate text-xs font-bold text-slate-900">{{ selectedDish.category }}</p>
+            </div>
+            <div class="rounded-2xl border border-emerald-100/90 bg-[#F4F9F6] px-2.5 py-2.5 text-center">
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Course</p>
               <p class="mt-1 inline-flex items-center gap-1 text-xs font-bold text-slate-900">
-                <Star :size="13" class="fill-amber-400 text-amber-400" /> {{ selectedDish.rating }}
+                <Tag :size="12" class="text-emerald-700" /> {{ selectedDish.typeLabel }}
               </p>
             </div>
             <div class="rounded-2xl border border-emerald-100/90 bg-[#F4F9F6] px-2.5 py-2.5 text-center">
-              <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Prep Time</p>
-              <p class="mt-1 inline-flex items-center gap-1 text-xs font-bold text-slate-900">
-                <Clock3 :size="13" class="text-emerald-700" /> {{ selectedDish.prepTime }}
-              </p>
-            </div>
-            <div class="rounded-2xl border border-emerald-100/90 bg-[#F4F9F6] px-2.5 py-2.5 text-center">
-              <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Energy</p>
-              <p class="mt-1 inline-flex items-center gap-1 text-xs font-bold text-slate-900">
-                <Flame :size="13" class="text-emerald-700" /> {{ selectedDish.kcal }}
-              </p>
+              <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Table</p>
+              <p class="mt-1 truncate text-xs font-bold text-emerald-800">{{ activeTable?.table_number || 'Select QR' }}</p>
             </div>
           </div>
 
@@ -1292,13 +1656,13 @@ function openFavoritesView() {
             <button
               type="button"
               :disabled="!selectedDish.available"
-              class="flex flex-[1.5] items-center justify-center gap-2.5 rounded-full bg-emerald-700 py-3.5 text-xs font-bold text-white shadow-[0_8px_20px_rgba(4,120,87,0.24)] transition hover:bg-emerald-800 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none sm:text-sm"
+              class="flex flex-[1.5] items-center justify-center gap-2.5 rounded-full bg-emerald-800 py-3.5 text-xs font-bold text-white shadow-[0_8px_20px_rgba(4,120,87,0.24)] transition hover:bg-emerald-900 active:scale-[0.99] disabled:cursor-not-allowed disabled:bg-slate-200 disabled:text-slate-400 disabled:shadow-none sm:text-sm"
               @click="addCustomizedToCart({ openCheckout: true })"
             >
               <template v-if="selectedDish.available">
                 <span>Order Now</span>
                 <span class="h-4 w-px bg-white/35"></span>
-                <span>${{ (selectedDish.price * detailQty).toFixed(2) }}</span>
+                <span class="tabular-nums">${{ (selectedDish.price * detailQty).toFixed(2) }}</span>
               </template>
               <span v-else>Sold Out</span>
             </button>
@@ -1310,10 +1674,10 @@ function openFavoritesView() {
     <!-- My Cart Drawer -->
     <div
       v-if="cartOpen"
-      class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/40 backdrop-blur-xs sm:justify-end"
+      class="fixed inset-0 z-50 flex items-end justify-center bg-slate-900/45 backdrop-blur-xs sm:justify-end"
       @click.self="cartOpen = false"
     >
-      <div class="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[30px] bg-[#F6F8F6] shadow-2xl sm:h-full sm:max-h-none sm:rounded-l-[30px] sm:rounded-tr-none">
+      <div class="flex max-h-[92dvh] w-full max-w-md flex-col overflow-hidden rounded-t-[30px] bg-[#EFEAD8] shadow-2xl sm:h-full sm:max-h-none sm:rounded-l-[30px] sm:rounded-tr-none">
         <div class="flex items-center justify-between px-5 py-4">
           <button
             type="button"
@@ -1385,7 +1749,7 @@ function openFavoritesView() {
                     </button>
                   </div>
                   <p v-if="line.note" class="mt-0.5 line-clamp-1 text-[11px] font-medium text-emerald-700">{{ line.note }}</p>
-                  <p class="mt-0.5 text-xs text-slate-500">${{ line.price.toFixed(2) }} each</p>
+                  <p class="mt-0.5 text-xs text-slate-500 tabular-nums">${{ line.price.toFixed(2) }} each</p>
 
                   <div class="mt-2 flex items-center justify-between">
                     <div class="flex items-center gap-2 rounded-full bg-slate-100 p-0.5">
@@ -1396,7 +1760,7 @@ function openFavoritesView() {
                       >
                         <Minus :size="11" />
                       </button>
-                      <span class="min-w-[16px] text-center text-xs font-bold">{{ line.quantity }}</span>
+                      <span class="min-w-[16px] text-center text-xs font-bold tabular-nums">{{ line.quantity }}</span>
                       <button
                         type="button"
                         class="grid size-6 place-items-center rounded-full bg-emerald-800 text-white"
@@ -1405,7 +1769,7 @@ function openFavoritesView() {
                         <Plus :size="11" />
                       </button>
                     </div>
-                    <span class="text-sm font-extrabold text-slate-900">
+                    <span class="text-sm font-extrabold text-slate-900 tabular-nums">
                       ${{ (line.price * line.quantity).toFixed(2) }}
                     </span>
                   </div>
@@ -1462,7 +1826,7 @@ function openFavoritesView() {
           <div class="space-y-1.5 text-xs">
             <div class="flex justify-between text-slate-500">
               <span>Sub total</span>
-              <span class="font-semibold text-slate-900">${{ cartSubtotal.toFixed(2) }}</span>
+              <span class="font-semibold text-slate-900 tabular-nums">${{ cartSubtotal.toFixed(2) }}</span>
             </div>
             <div class="flex justify-between text-slate-500">
               <span>Table QR Service Fee</span>
@@ -1470,7 +1834,7 @@ function openFavoritesView() {
             </div>
             <div class="flex justify-between border-t border-slate-200/80 pt-2.5 text-base font-extrabold text-slate-900">
               <span>Total</span>
-              <span>${{ cartSubtotal.toFixed(2) }}</span>
+              <span class="tabular-nums">${{ cartSubtotal.toFixed(2) }}</span>
             </div>
           </div>
 
@@ -1497,7 +1861,7 @@ function openFavoritesView() {
       class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
       @click.self="qrModalOpen = false"
     >
-      <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#F6F8F6] p-5 shadow-2xl sm:p-6">
+      <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#EFEAD8] p-5 shadow-2xl sm:p-6">
         <div class="flex items-center justify-between">
           <div class="flex items-center gap-2.5">
             <div class="grid size-10 place-items-center rounded-full bg-emerald-800 text-white">
@@ -1612,7 +1976,7 @@ function openFavoritesView() {
     </div>
 
     <!-- Clean Emerald Pill Toast -->
-    <div v-if="toastMessage" class="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center">
+    <div v-if="toastMessage" class="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center md:bottom-6">
       <div
         role="status"
         class="flex max-w-full items-center gap-2 rounded-full bg-emerald-900 px-4 py-2.5 text-xs font-semibold text-white shadow-[0_8px_24px_rgba(6,78,59,0.24)]"

@@ -1,8 +1,10 @@
-﻿<script setup>
-import { computed, ref } from 'vue'
-import { Check, CircleAlert, Plus, Printer, Search, X } from '@lucide/vue'
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import { Check, CircleAlert, Plus, Printer, RefreshCw, Search, X } from '@lucide/vue'
 import WaiterLayout from './WaiterLayout.vue'
+import WaiterOrderDetailsDrawer from './WaiterOrderDetailsDrawer.vue'
 import { useMenuStore } from '../../composables/useMenuStore'
+import { createOrder } from '../../services/order'
 import {
   SERVERS,
   ZONES,
@@ -15,17 +17,37 @@ const props = defineProps({
 
 const emit = defineEmits(['add-menu-item', 'view-order', 'split-bill'])
 
-const { tables, activeSessions, tableStats, sessionStats, getSessionForTable, startSession, settleSession, updateSessionStatus } = useTablesAndSessions()
+const { tables, activeSessions, tableStats, sessionStats, getSessionForTable, startSession, settleSession, updateSessionStatus, refresh } = useTablesAndSessions()
 const menuStore = useMenuStore()
 const activeZone = ref('All Tables')
 const searchQuery = ref('')
-const selectedTableId = ref('tbl-2')
+const selectedTableId = ref(null)
+const viewingOrderId = ref(null)
 const sessionDialogOpen = ref(false)
 const menuDialogOpen = ref(false)
 const sessionTableId = ref('')
 const guestName = ref('')
 const guestCount = ref(2)
 const sessionError = ref('')
+
+watch(
+  tables,
+  (list) => {
+    if (!list.length) {
+      selectedTableId.value = null
+      return
+    }
+    if (!list.some((t) => t.id === selectedTableId.value)) {
+      selectedTableId.value = (list.find((t) => t.status === 'Occupied') || list[0]).id
+    }
+  },
+  { immediate: true },
+)
+
+onMounted(() => {
+  refresh()
+  menuStore.refresh()
+})
 
 const zoneTabs = [
   { label: 'All Tables', zone: '' },
@@ -72,32 +94,50 @@ function openSessionDialog(tableId) {
   sessionDialogOpen.value = true
 }
 
-function createSession() {
-  const session = startSession({
+async function createSession() {
+  const session = await startSession({
     tableId: sessionTableId.value,
     guestName: guestName.value,
     guests: guestCount.value,
-    server: SERVERS[0],
+    server: SERVERS[0] || '',
   })
   if (!session) {
-    sessionError.value = 'This table is no longer available.'
+    sessionError.value = 'Unable to start a dining session for this table.'
     return
   }
   selectedTableId.value = session.tableId
   sessionDialogOpen.value = false
 }
 
-function settleSelectedSession() {
+async function settleSelectedSession() {
   if (!selectedSession.value) return
-  settleSession(selectedSession.value.id)
+  await settleSession(selectedSession.value.id)
 }
 
 function acknowledgePickup() {
   if (selectedSession.value) updateSessionStatus(selectedSession.value.id, 'Served')
 }
 
-function sendMenuItem(item) {
+function openSessionOrder(session) {
+  const targetOrder = session?.orders?.[0]?.rawId
+  if (targetOrder) {
+    viewingOrderId.value = targetOrder
+  }
+  emit('view-order', session)
+}
+
+async function sendMenuItem(item) {
   if (!selectedSession.value) return
+  try {
+    await createOrder({
+      session_id: selectedSession.value.rawId,
+      order_type: 'dine_in',
+      items: [{ menu_item_id: item.id, quantity: 1 }],
+    })
+    await refresh()
+  } catch (err) {
+    sessionError.value = err.message || 'Unable to add menu item to session.'
+  }
   emit('add-menu-item', {
     sessionId: selectedSession.value.id,
     table: selectedTable.value,
@@ -211,9 +251,9 @@ function formatElapsed(minutes) {
           </div>
 
           <p v-if="getSessionForTable(table.id)" class="mt-2.5 truncate text-xs font-medium text-slate-700">
-            {{ getSessionForTable(table.id).guests }} Guests â€¢ {{ getSessionForTable(table.id).guestName }}
+            {{ getSessionForTable(table.id).guests }} Guests • {{ getSessionForTable(table.id).guestName }}
           </p>
-          <p v-else class="mt-2.5 truncate text-xs text-slate-600">{{ table.name }} â€¢ {{ table.capacity }} seats</p>
+          <p v-else class="mt-2.5 truncate text-xs text-slate-600">{{ table.name }} • {{ table.capacity }} seats</p>
 
           <div class="mt-2 flex min-h-5 items-center justify-between gap-2 text-xs">
             <span class="truncate text-slate-500">{{ table.zone }}</span>
@@ -229,7 +269,7 @@ function formatElapsed(minutes) {
               <button
                 type="button"
                 class="btn-3d-secondary min-w-0 flex-1 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700"
-                @click.stop="selectedTableId = table.id; emit('view-order', getSessionForTable(table.id))"
+                @click.stop="selectedTableId = table.id; openSessionOrder(getSessionForTable(table.id))"
               >
                 View Order
               </button>
@@ -274,7 +314,7 @@ function formatElapsed(minutes) {
                 <h2 class="text-base font-bold text-slate-900">Table {{ selectedTable.code }}</h2>
                 <span v-if="selectedSession" class="rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">{{ selectedSession.status }}</span>
               </div>
-              <p class="mt-1 text-xs text-slate-500">{{ selectedTable.zone }} â€¢ {{ selectedTable.capacity }} seats</p>
+              <p class="mt-1 text-xs text-slate-500">{{ selectedTable.zone }} • {{ selectedTable.capacity }} seats</p>
             </div>
             <button type="button" class="grid size-7 shrink-0 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" aria-label="Clear selected table" @click="selectedTableId = ''">
               <X :size="15" />
@@ -287,12 +327,12 @@ function formatElapsed(minutes) {
               <p class="mt-1 text-xs leading-relaxed text-slate-700">{{ selectedSession.notes || 'No guest notes for this table.' }}</p>
             </div>
             <div class="mt-4 flex items-center justify-between border-b border-slate-100 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-500">
-              <span>Active Items</span><span>Qty â€¢ Total</span>
+              <span>Active Items</span><span>Qty • Total</span>
             </div>
             <div v-if="orderItems.length" class="divide-y divide-slate-100">
               <div v-for="(item, index) in orderItems" :key="`${item.name}-${index}`" class="flex items-center justify-between gap-2 py-2.5 text-xs">
                 <span class="min-w-0 truncate font-medium text-slate-800">{{ item.name }}</span>
-                <span class="shrink-0 text-slate-600">{{ item.qty }}Ã— {{ formatCurrency(item.qty * item.price) }}</span>
+                <span class="shrink-0 text-slate-600">{{ item.qty }}× {{ formatCurrency(item.qty * item.price) }}</span>
               </div>
               <div class="flex justify-between pt-3 text-sm font-bold text-slate-900">
                 <span>Order Total</span>
@@ -302,7 +342,12 @@ function formatElapsed(minutes) {
             <p v-else class="py-5 text-center text-xs text-slate-500">No items have been ordered yet.</p>
 
             <div class="mt-4 flex flex-wrap gap-2">
-              <button type="button" class="btn-3d-secondary inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700" @click="emit('view-order', selectedSession)">
+              <button
+                type="button"
+                :disabled="!selectedSession.orders?.length"
+                class="btn-3d-secondary inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700 disabled:opacity-40"
+                @click="openSessionOrder(selectedSession)"
+              >
                 <Printer :size="13" /> View Order
               </button>
               <button type="button" class="btn-3d-secondary inline-flex flex-1 items-center justify-center gap-1.5 rounded-xl px-3 py-2 text-xs font-semibold text-slate-700" @click="menuDialogOpen = true">
@@ -395,5 +440,11 @@ function formatElapsed(minutes) {
         </div>
       </section>
     </div>
+
+    <WaiterOrderDetailsDrawer
+      :order-id="viewingOrderId"
+      @close="viewingOrderId = null"
+      @updated="refresh()"
+    />
   </WaiterLayout>
 </template>

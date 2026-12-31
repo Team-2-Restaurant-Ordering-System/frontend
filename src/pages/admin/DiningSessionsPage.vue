@@ -126,18 +126,18 @@ function openNewSessionModal() {
     tableId: seatableTables.value[0]?.id || '',
     guestName: '',
     guests: 2,
-    server: SERVERS[0],
+    server: SERVERS[0] || '',
     notes: ''
   }
   newSessionModalOpen.value = true
 }
 
-function submitNewSession() {
+async function submitNewSession() {
   if (!newSessionForm.value.tableId) {
     newSessionError.value = 'Please select an available or reserved table.'
     return
   }
-  const created = startSession(newSessionForm.value)
+  const created = await startSession(newSessionForm.value)
   newSessionModalOpen.value = false
   if (created) {
     activeTab.value = 'active'

@@ -1,10 +1,11 @@
 <script setup>
-import { computed } from 'vue'
+import { computed, onMounted } from 'vue'
 import AdminLayout from '../../../components/admin/AdminLayout.vue'
 import { METHOD_LABELS, useBillingStore } from '../../../composables/useBillingStore.js'
 import { formatMoney, round2 } from '../../../utils/format.js'
 
 const store = useBillingStore()
+onMounted(() => store.refresh())
 
 // Totals per payment instrument for the shift.
 const summary = computed(() => {
@@ -23,8 +24,10 @@ const summary = computed(() => {
   <AdminLayout section="Operations" title="Settlement History">
     <section class="mb-6">
       <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Settlement History</h1>
-      <p class="mt-1 text-xs text-slate-500">Shift #9102 totals by payment instrument.</p>
+      <p class="mt-1 text-xs text-slate-500">Totals by payment instrument.</p>
     </section>
+
+    <p v-if="store.error.value" role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{{ store.error.value }}</p>
 
     <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-3">
       <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm">

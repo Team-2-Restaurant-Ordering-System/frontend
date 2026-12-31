@@ -1,76 +1,182 @@
-import { computed, ref } from 'vue'
-import { getInitials, initialStaff } from '../data/staffData'
+import { computed, onMounted, ref } from 'vue'
+import { getInitials } from '../data/staffData'
+import {
+  createStaffMember,
+  deleteStaffMember,
+  fetchStaff,
+  updateStaffMember,
+  updateStaffStatus,
+} from '../services/staffService.js'
+import { formatRelativeTime } from '../utils/servicePeriod.js'
+
+const AVATAR_COLORS = [
+  'bg-emerald-100 text-emerald-700',
+  'bg-sky-100 text-sky-700',
+  'bg-amber-100 text-amber-700',
+  'bg-violet-100 text-violet-700',
+  'bg-rose-100 text-rose-700',
+]
+
+function mapStaffRow(row, index = 0) {
+  const name = row.name || 'Staff Member'
+  const rawStatus = String(row.status || 'active').toLowerCase()
+  return {
+    id: row.id,
+    roleId: row.role_id || row.role?.id || '',
+    name,
+    email: row.email || '',
+    phone: row.phone || '',
+    role: row.role?.name || 'waiter',
+    department: row.department || 'Floor',
+    status: rawStatus === 'inactive' ? 'Inactive' : 'Active',
+    lastSeen: formatRelativeTime(row.updated_at || row.created_at),
+    initials: getInitials(name),
+    color: AVATAR_COLORS[index % AVATAR_COLORS.length],
+  }
+}
 
 export function useStaff() {
-  const staff = ref(initialStaff.map((member) => ({ ...member })))
+  const staff = ref([])
   const search = ref('')
   const statusFilter = ref('All staff')
+  const loading = ref(false)
+  const error = ref('')
+
+  async function loadStaff() {
+    if (!localStorage.getItem('token')) return
+    loading.value = true
+    error.value = ''
+    try {
+      const res = await fetchStaff()
+      const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : []
+      staff.value = list.map((row, idx) => mapStaffRow(row, idx))
+    } catch (err) {
+      error.value = err.message || 'Unable to load staff accounts.'
+    } finally {
+      loading.value = false
+    }
+  }
+
+  onMounted(loadStaff)
 
   const filteredStaff = computed(() => {
     const query = search.value.trim().toLowerCase()
     return staff.value.filter((member) => {
-      const matchesSearch = !query || [member.name, member.email, member.role, member.department].some((value) => value.toLowerCase().includes(query))
-      const matchesStatus = statusFilter.value === 'All staff' || member.status === statusFilter.value
+      const matchesSearch =
+        !query ||
+        [member.name, member.email, member.role, member.department].some((value) =>
+          String(value || '').toLowerCase().includes(query),
+        )
+      const matchesStatus =
+        statusFilter.value === 'All staff' || member.status === statusFilter.value
       return matchesSearch && matchesStatus
     })
   })
-  const activeStaffCount = computed(() => staff.value.filter((member) => member.status === 'Active').length)
 
-  function validateStaff(input, exceptId) {
-    const name = input.name.trim()
-    const email = input.email.trim()
+  const activeStaffCount = computed(
+    () => staff.value.filter((member) => member.status === 'Active').length,
+  )
+
+  async function addStaff(input, rolesList = []) {
+    const name = String(input.name || '').trim()
+    const email = String(input.email || '').trim()
+    const password = String(input.password || '')
     if (!name || !email) return { error: 'Enter a staff name and email address.' }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' }
-    if (staff.value.some((member) => member.id !== exceptId && member.email.toLowerCase() === email.toLowerCase())) {
-      return { error: 'A staff member with this email already exists.' }
+    if (password.length < 8) return { error: 'Password must be at least 8 characters.' }
+
+    const matchedRole = rolesList.find(
+      (r) => String(r.name).toLowerCase() === String(input.role || '').toLowerCase(),
+    )
+    const roleId = input.roleId || matchedRole?.id
+    if (!roleId) return { error: 'Select a valid staff role (Waiter, Kitchen, Cashier, or Bar).' }
+
+    try {
+      const res = await createStaffMember({
+        role_id: Number(roleId),
+        name,
+        email,
+        password,
+        phone: input.phone?.trim() || null,
+        department: input.department || 'Floor',
+      })
+      const member = mapStaffRow(res?.data || res, staff.value.length)
+      staff.value.unshift(member)
+      return { member }
+    } catch (err) {
+      return { error: err.message || 'Unable to create staff account.' }
     }
-    return { name, email }
   }
 
-  function addStaff(input) {
-    const validation = validateStaff(input)
-    if (validation.error) return validation
-    const member = {
-      id: Date.now(),
-      name: validation.name,
-      email: validation.email,
-      role: input.role,
-      department: input.department,
-      status: 'Active',
-      lastSeen: 'Invitation pending',
-      initials: getInitials(validation.name),
-      color: 'bg-teal-100 text-teal-700',
+  async function updateStaff(id, input, rolesList = []) {
+    const name = String(input.name || '').trim()
+    const email = String(input.email || '').trim()
+    if (!name || !email) return { error: 'Enter a staff name and email address.' }
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' }
+
+    const existing = staff.value.find((item) => item.id === id)
+    if (!existing) return { error: 'This staff member no longer exists.' }
+
+    const matchedRole = rolesList.find(
+      (r) => String(r.name).toLowerCase() === String(input.role || '').toLowerCase(),
+    )
+    const payload = {
+      name,
+      email,
+      department: input.department || existing.department,
+      status: String(input.status || 'Active').toLowerCase() === 'inactive' ? 'inactive' : 'active',
     }
-    staff.value.unshift(member)
-    return { member }
+    if (matchedRole?.id) payload.role_id = Number(matchedRole.id)
+    if (input.phone !== undefined) payload.phone = input.phone?.trim() || null
+
+    try {
+      const res = await updateStaffMember(id, payload)
+      const mapped = mapStaffRow(res?.data || res)
+      Object.assign(existing, mapped)
+      return { member: existing }
+    } catch (err) {
+      return { error: err.message || 'Unable to update staff member.' }
+    }
   }
 
-  function updateStaff(id, input) {
-    const validation = validateStaff(input, id)
-    if (validation.error) return validation
+  async function deleteStaff(id) {
     const member = staff.value.find((item) => item.id === id)
-    if (!member) return { error: 'This staff member no longer exists.' }
-    Object.assign(member, {
-      name: validation.name,
-      email: validation.email,
-      role: input.role,
-      department: input.department,
-      status: input.status,
-      initials: getInitials(validation.name),
-    })
-    return { member }
+    try {
+      await deleteStaffMember(id)
+      staff.value = staff.value.filter((item) => item.id !== id)
+      return member
+    } catch (err) {
+      error.value = err.message || 'Unable to delete staff account.'
+      return null
+    }
   }
 
-  function deleteStaff(id) {
-    const member = staff.value.find((item) => item.id === id)
-    staff.value = staff.value.filter((item) => item.id !== id)
-    return member
+  async function toggleStaffStatus(member) {
+    const nextBackend = member.status === 'Active' ? 'inactive' : 'active'
+    const prevStatus = member.status
+    member.status = nextBackend === 'active' ? 'Active' : 'Inactive'
+    try {
+      await updateStaffStatus(member.id, nextBackend)
+      return member.status
+    } catch (err) {
+      member.status = prevStatus
+      error.value = err.message || 'Unable to update staff status.'
+      return member.status
+    }
   }
 
-  function toggleStaffStatus(member) {
-    member.status = member.status === 'Active' ? 'Inactive' : 'Active'
-    return member.status
+  return {
+    staff,
+    search,
+    statusFilter,
+    filteredStaff,
+    activeStaffCount,
+    loading,
+    error,
+    loadStaff,
+    addStaff,
+    updateStaff,
+    deleteStaff,
+    toggleStaffStatus,
   }
-
-  return { staff, search, statusFilter, filteredStaff, activeStaffCount, addStaff, updateStaff, deleteStaff, toggleStaffStatus }
 }

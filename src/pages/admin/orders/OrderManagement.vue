@@ -1,8 +1,10 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { RouterLink } from 'vue-router'
 import AdminLayout from '../../../components/admin/AdminLayout.vue'
 import { useAuth } from '../../../composables/useAuth'
+import { fetchOrders } from '../../../services/order.js'
+import { extractOrdersList, resolveOrderTableLabel } from '../../../utils/kitchenOrders.js'
 import {
   ArrowLeft,
   ArrowRight,
@@ -10,6 +12,7 @@ import {
   Clock3,
   LayoutDashboard,
   Plus,
+  RefreshCw,
   Search,
   XCircle,
 } from '@lucide/vue'
@@ -17,26 +20,84 @@ import {
 const { roleName } = useAuth()
 const search = ref('')
 const activeFilter = ref('All orders')
+const orders = ref([])
+const loading = ref(true)
+const apiError = ref('')
+const currentPage = ref(1)
+const pageSize = 15
+let pollTimer = null
 
 const filters = ['All orders', 'Pending', 'In progress', 'Ready', 'Completed', 'Cancelled']
 
-const orders = ref([
-  { id: 'ORD-1094', table: 'T-02 Main', customer: 'Olivia Martin', items: 4, total: 142, status: 'Ready', createdAt: '12:42 PM' },
-  { id: 'ORD-1093', table: 'P-01 Patio', customer: 'Noah Williams', items: 3, total: 84.5, status: 'In progress', createdAt: '12:39 PM' },
-  { id: 'ORD-1092', table: 'T-04 Main', customer: 'Emma Johnson', items: 2, total: 68, status: 'Pending', createdAt: '12:35 PM' },
-  { id: 'ORD-1091', table: 'BAR-03 Lounge', customer: 'Liam Brown', items: 5, total: 119, status: 'Completed', createdAt: '12:21 PM' },
-  { id: 'ORD-1090', table: 'T-08 Main', customer: 'Ava Davis', items: 6, total: 212, status: 'Completed', createdAt: '12:08 PM' },
-  { id: 'ORD-1089', table: 'P-04 Patio', customer: 'Ethan Wilson', items: 2, total: 54, status: 'Cancelled', createdAt: '11:54 AM' },
-])
+const statusDisplay = {
+  pending: 'Pending',
+  preparing: 'In progress',
+  in_kitchen: 'In progress',
+  in_progress: 'In progress',
+  ready: 'Ready',
+  completed: 'Completed',
+  cancelled: 'Cancelled',
+}
+
+function mapOrder(row) {
+  const apiStatus = String(row.status || 'pending').toLowerCase()
+  const itemsCount = Array.isArray(row.items)
+    ? row.items.reduce((sum, item) => sum + Number(item.quantity || 1), 0)
+    : Number(row.items_count || 0)
+  const created = row.created_at ? new Date(row.created_at) : null
+  const createdAt = created && !Number.isNaN(created.getTime())
+    ? created.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
+    : 'Just now'
+
+  return {
+    rawId: row.id,
+    id: row.order_number || `ORD-${row.id}`,
+    table: resolveOrderTableLabel(row),
+    customer: row.session?.guest_name || row.user?.name || 'Guest',
+    items: itemsCount,
+    total: Number(row.total_amount || 0),
+    status: statusDisplay[apiStatus] || 'Pending',
+    createdAt,
+  }
+}
+
+async function loadOrders({ silent = false } = {}) {
+  if (!silent) loading.value = true
+  apiError.value = ''
+  try {
+    const res = await fetchOrders({ per_page: 100 })
+    orders.value = extractOrdersList(res).map(mapOrder)
+  } catch (err) {
+    apiError.value = err.message || 'Unable to load orders.'
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  loadOrders()
+  pollTimer = window.setInterval(() => loadOrders({ silent: true }), 15000)
+})
+
+onBeforeUnmount(() => {
+  if (pollTimer) window.clearInterval(pollTimer)
+})
 
 const visibleOrders = computed(() => {
   const query = search.value.trim().toLowerCase()
   return orders.value.filter((order) => {
     const matchesFilter = activeFilter.value === 'All orders' || order.status === activeFilter.value
     const matchesSearch = !query || [order.id, order.table, order.customer, order.status]
-      .some((value) => value.toLowerCase().includes(query))
+      .some((value) => String(value || '').toLowerCase().includes(query))
     return matchesFilter && matchesSearch
   })
+})
+
+const totalPages = computed(() => Math.max(1, Math.ceil(visibleOrders.value.length / pageSize)))
+const paginatedOrders = computed(() => {
+  const safePage = Math.min(currentPage.value, totalPages.value)
+  const start = (safePage - 1) * pageSize
+  return visibleOrders.value.slice(start, start + pageSize)
 })
 
 const homePath = computed(() => (roleName.value === 'cashier' ? '/cashier' : '/admin'))
@@ -49,7 +110,7 @@ const statusClasses = {
   Cancelled: 'bg-rose-50 text-rose-700 ring-rose-200',
 }
 
-const money = (amount) => `$${amount.toFixed(2)}`
+const money = (amount) => `$${Number(amount || 0).toFixed(2)}`
 </script>
 
 <template>
@@ -65,6 +126,14 @@ const money = (amount) => `$${amount.toFixed(2)}`
           <p class="mt-1 text-sm text-slate-500">Review active, ready, and completed restaurant orders.</p>
         </div>
         <div class="flex flex-wrap gap-2">
+          <button
+            type="button"
+            class="btn-3d-secondary inline-flex items-center gap-2 rounded-xl px-3.5 py-2 text-xs font-semibold text-slate-700 disabled:opacity-50"
+            :disabled="loading"
+            @click="loadOrders()"
+          >
+            <RefreshCw :size="14" :class="loading ? 'animate-spin' : ''" /> Refresh
+          </button>
           <RouterLink :to="homePath" class="btn-3d-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2 text-xs font-semibold text-slate-700">
             <LayoutDashboard :size="15" /> {{ roleName === 'cashier' ? 'Checkout' : 'Dashboard' }}
           </RouterLink>
@@ -76,6 +145,11 @@ const money = (amount) => `$${amount.toFixed(2)}`
           </RouterLink>
         </div>
       </header>
+
+      <div v-if="apiError" role="alert" class="mb-5 flex items-center justify-between gap-3 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">
+        <span>{{ apiError }}</span>
+        <button type="button" class="font-semibold underline" @click="loadOrders()">Retry</button>
+      </div>
 
       <section class="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Order summary">
         <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
@@ -120,7 +194,7 @@ const money = (amount) => `$${amount.toFixed(2)}`
             type="button"
             class="shrink-0 rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
             :class="activeFilter === filter ? 'bg-emerald-800 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
-            @click="activeFilter = filter"
+            @click="activeFilter = filter; currentPage = 1"
           >
             {{ filter }}
           </button>
@@ -140,13 +214,13 @@ const money = (amount) => `$${amount.toFixed(2)}`
               </tr>
             </thead>
             <tbody class="divide-y divide-slate-100">
-              <tr v-for="order in visibleOrders" :key="order.id" class="transition hover:bg-slate-50/80">
+              <tr v-for="order in paginatedOrders" :key="order.rawId" class="transition hover:bg-slate-50/80">
                 <td class="whitespace-nowrap px-5 py-3.5 text-sm font-bold text-emerald-800">#{{ order.id }}</td>
                 <td class="px-4 py-3.5">
                   <p class="text-sm font-semibold text-slate-900">{{ order.customer }}</p>
                   <p class="mt-0.5 text-xs text-slate-500">{{ order.table }}</p>
                 </td>
-                <td class="whitespace-nowrap px-4 py-3.5 text-slate-600">{{ order.items }} items</td>
+                <td class="whitespace-nowrap px-4 py-3.5 text-slate-600">{{ order.items }} item(s)</td>
                 <td class="whitespace-nowrap px-4 py-3.5 text-slate-600">
                   <span class="inline-flex items-center gap-1.5"><Clock3 :size="14" />{{ order.createdAt }}</span>
                 </td>
@@ -155,12 +229,12 @@ const money = (amount) => `$${amount.toFixed(2)}`
                 </td>
                 <td class="whitespace-nowrap px-4 py-3.5 text-right text-sm font-bold text-slate-900">{{ money(order.total) }}</td>
                 <td class="whitespace-nowrap px-5 py-3.5 text-right">
-                  <RouterLink :to="`/admin/orders/${order.id}`" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline">
+                  <RouterLink :to="`/admin/orders/${order.rawId}`" class="inline-flex items-center gap-1 text-xs font-semibold text-emerald-800 hover:underline">
                     View <ArrowRight :size="13" />
                   </RouterLink>
                 </td>
               </tr>
-              <tr v-if="visibleOrders.length === 0">
+              <tr v-if="!loading && visibleOrders.length === 0">
                 <td colspan="7" class="px-5 py-14 text-center">
                   <ClipboardList :size="28" class="mx-auto text-slate-300" />
                   <p class="mt-3 text-sm font-semibold text-slate-700">No orders found</p>
@@ -171,8 +245,16 @@ const money = (amount) => `$${amount.toFixed(2)}`
           </table>
         </div>
         <footer class="flex items-center justify-between border-t border-slate-100 px-5 py-3.5 text-xs text-slate-500">
-          <span>Showing {{ visibleOrders.length }} of {{ orders.length }} orders</span>
-          <span class="inline-flex items-center gap-1"><ArrowLeft :size="13" /> Page 1 <ArrowRight :size="13" /></span>
+          <span>Showing {{ paginatedOrders.length }} of {{ visibleOrders.length }} orders</span>
+          <div class="flex items-center gap-2">
+            <button type="button" class="rounded border border-slate-200 px-2 py-1 disabled:opacity-40" :disabled="currentPage <= 1" @click="currentPage -= 1">
+              <ArrowLeft :size="13" />
+            </button>
+            <span>Page {{ Math.min(currentPage, totalPages) }} / {{ totalPages }}</span>
+            <button type="button" class="rounded border border-slate-200 px-2 py-1 disabled:opacity-40" :disabled="currentPage >= totalPages" @click="currentPage += 1">
+              <ArrowRight :size="13" />
+            </button>
+          </div>
         </footer>
       </section>
     </div>

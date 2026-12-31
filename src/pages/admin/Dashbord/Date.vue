@@ -12,7 +12,13 @@ const emit = defineEmits(["update:modelValue"]);
 const datePicker = ref(null);
 
 const dateButtonLabel = computed(() => {
-  if (!props.modelValue) return "Today, Oct 24";
+  if (!props.modelValue) {
+    const formattedToday = new Date().toLocaleDateString(undefined, {
+      month: "short",
+      day: "numeric",
+    });
+    return `Today, ${formattedToday}`;
+  }
 
   const [year, month, day] = props.modelValue.split("-").map(Number);
   const date = new Date(year, month - 1, day);

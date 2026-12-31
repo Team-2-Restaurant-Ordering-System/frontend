@@ -1,6 +1,6 @@
 <script setup>
 import { ref, useId } from 'vue'
-import { Mail, Eye, EyeOff } from '@lucide/vue'
+import { Mail, Lock, Eye, EyeOff } from '@lucide/vue'
 
 defineOptions({ inheritAttrs: false })
 defineProps({
@@ -14,18 +14,25 @@ const visible = ref(false)
 
 <template>
   <div>
-    <label :for="id" class="text-xs font-semibold text-slate-900">{{ label }}</label>
-    <div class="mt-1.5 flex items-center gap-2 rounded-xl bg-slate-100 px-3.5 focus-within:ring-2 focus-within:ring-[#1a3625]/30">
-      <Mail v-if="type === 'email'" :size="15" class="text-slate-400" />
+    <label :for="id" class="block text-xs font-bold text-[#1D4D3E]">{{ label }}</label>
+    <div class="mt-1.5 flex items-center gap-2.5 rounded-xl border border-[#DFD7C1] bg-white px-3.5 shadow-2xs transition focus-within:border-[#1D4D3E] focus-within:ring-2 focus-within:ring-[#F2C94C]/55">
+      <Mail v-if="type === 'email'" :size="15" class="shrink-0 text-[#5A6B62]" />
+      <Lock v-else-if="type === 'password'" :size="15" class="shrink-0 text-[#5A6B62]" />
       <input
         :id="id"
         v-model="model"
         v-bind="$attrs"
         :type="type === 'password' && visible ? 'text' : type"
         required
-        class="w-full bg-transparent py-3 text-sm outline-none"
+        class="w-full bg-transparent py-2.5 text-sm font-medium text-[#1D4D3E] placeholder:text-[#8A948D] outline-none"
       />
-      <button v-if="type === 'password'" type="button" :aria-label="visible ? 'Hide password' : 'Show password'" class="text-slate-400" @click="visible = !visible">
+      <button
+        v-if="type === 'password'"
+        type="button"
+        :aria-label="visible ? 'Hide password' : 'Show password'"
+        class="shrink-0 text-[#5A6B62] transition hover:text-[#1D4D3E]"
+        @click="visible = !visible"
+      >
         <Eye v-if="visible" :size="16" />
         <EyeOff v-else :size="16" />
       </button>

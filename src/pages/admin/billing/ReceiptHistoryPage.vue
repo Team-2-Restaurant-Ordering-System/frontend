@@ -1,11 +1,12 @@
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { Search } from '@lucide/vue'
 import AdminLayout from '../../../components/admin/AdminLayout.vue'
 import { useBillingStore } from '../../../composables/useBillingStore'
 import { formatDateTime, formatMoney } from '../../../utils/format'
 
 const store = useBillingStore()
+onMounted(() => store.refresh())
 const search = ref('')
 
 const rows = computed(() => {
@@ -22,6 +23,8 @@ const rows = computed(() => {
       <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Receipt History</h1>
       <p class="mt-1 text-xs text-slate-500">Open any receipt to view or reprint it.</p>
     </section>
+
+    <p v-if="store.error.value" role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs text-rose-700">{{ store.error.value }}</p>
 
     <section class="overflow-hidden rounded-xl border border-slate-200/80 bg-white shadow-sm">
       <div class="flex flex-col gap-3 border-b border-slate-100 p-4 sm:flex-row sm:items-center sm:justify-between">

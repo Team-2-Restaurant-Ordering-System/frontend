@@ -1,62 +1,110 @@
-import { reactive, watch } from 'vue';
-import { loadJSON, saveJSON, uid } from '../utils/storage';
+import { reactive, ref } from 'vue'
+import { fetchCategories } from '../services/category.js'
+import { fetchMenuItems, updateMenuItemAvailability } from '../services/menuItem.js'
 
-const KEY = 'ros.menu.v1';
+const state = reactive({
+  categories: [],
+  items: [],
+})
 
-const SEED = {
-  categories: [
-    { id: 'cat_starters', name: 'Starters', description: 'Small plates to begin' },
-    { id: 'cat_mains', name: 'Main Course', description: 'Signature dishes from the grill and pasta line' },
-    { id: 'cat_drinks', name: 'Drinks', description: 'Sparkling, cold and crafted' },
-    { id: 'cat_desserts', name: 'Desserts', description: 'Something sweet to finish' },
-  ],
-  items: [
-    { id: 'itm_1', categoryId: 'cat_starters', name: 'Heirloom Burrata & Peach Salad', price: 18.5, description: 'Balsamic, basil, toasted pistachio', imageUrl: '', available: true },
-    { id: 'itm_2', categoryId: 'cat_starters', name: 'Charcuterie Board', price: 24, description: 'Cured meats, pickles, sourdough', imageUrl: '', available: true },
-    { id: 'itm_3', categoryId: 'cat_mains', name: 'Handmade Truffle Tagliatelle', price: 26, description: 'Parmigiano reggiano, black truffle', imageUrl: '', available: true },
-    { id: 'itm_4', categoryId: 'cat_mains', name: 'Pan-Seared Halibut', price: 38, description: 'Lemon beurre blanc, seasonal greens', imageUrl: '', available: true },
-    { id: 'itm_5', categoryId: 'cat_mains', name: 'Ribeye Steak', price: 66, description: '12oz, bone marrow butter', imageUrl: '', available: true },
-    { id: 'itm_6', categoryId: 'cat_mains', name: 'Wagyu Burger', price: 32, description: 'Brioche bun, aged cheddar', imageUrl: '', available: true },
-    { id: 'itm_7', categoryId: 'cat_drinks', name: 'Smoked Old Fashioned', price: 15, description: '', imageUrl: '', available: true },
-    { id: 'itm_8', categoryId: 'cat_drinks', name: 'Sparkling San Pellegrino (750ml)', price: 6.5, description: 'Served with fresh lime', imageUrl: '', available: true },
-    { id: 'itm_9', categoryId: 'cat_desserts', name: 'Tiramisu', price: 11, description: 'Espresso-soaked, mascarpone cream', imageUrl: '', available: false },
-  ],
-};
+const loading = ref(false)
+const loaded = ref(false)
+const error = ref('')
 
-// Module-level state => shared by every component that calls useMenuStore().
-const state = reactive(loadJSON(KEY, SEED));
-watch(state, (v) => saveJSON(KEY, v), { deep: true });
+function mapItem(item) {
+  return {
+    id: item.id,
+    categoryId: item.category_id,
+    name: item.name,
+    price: Number(item.price || 0),
+    description: item.description || '',
+    imageUrl: item.image_url || item.image || '',
+    available: item.status !== 'unavailable',
+  }
+}
+
+export async function loadMenuStore(force = false) {
+  if (loading.value || (loaded.value && !force)) return
+  loading.value = true
+  error.value = ''
+  try {
+    const [catRes, itemRes] = await Promise.all([
+      fetchCategories(),
+      fetchMenuItems({ per_page: 100 }),
+    ])
+    const catList = Array.isArray(catRes?.data)
+      ? catRes.data
+      : Array.isArray(catRes?.data?.data)
+        ? catRes.data.data
+        : Array.isArray(catRes)
+          ? catRes
+          : []
+    const itemList = Array.isArray(itemRes?.data)
+      ? itemRes.data
+      : Array.isArray(itemRes?.data?.data)
+        ? itemRes.data.data
+        : Array.isArray(itemRes)
+          ? itemRes
+          : []
+
+    state.categories = catList.map((c) => ({
+      id: c.id,
+      name: c.name,
+      description: c.description || '',
+    }))
+    state.items = itemList.map(mapItem)
+    loaded.value = true
+  } catch (err) {
+    error.value = err.message || 'Unable to load menu data.'
+  } finally {
+    loading.value = false
+  }
+}
 
 export function useMenuStore() {
+  if (!loaded.value && !loading.value) {
+    loadMenuStore()
+  }
+
   return {
-    state, // state.categories, state.items
+    state,
+    loading,
+    error,
+    refresh: () => loadMenuStore(true),
 
     addCategory({ name, description }) {
-      state.categories.push({ id: uid('cat'), name: name.trim(), description: (description || '').trim() });
+      state.categories.push({ id: `cat_${Date.now()}`, name: name.trim(), description: (description || '').trim() })
     },
     updateCategory(id, { name, description }) {
-      const c = state.categories.find((x) => x.id === id);
-      if (c) Object.assign(c, { name: name.trim(), description: (description || '').trim() });
+      const c = state.categories.find((x) => x.id === id)
+      if (c) Object.assign(c, { name: name.trim(), description: (description || '').trim() })
     },
-    // Deleting a category also removes the items inside it.
     deleteCategory(id) {
-      state.categories = state.categories.filter((c) => c.id !== id);
-      state.items = state.items.filter((i) => i.categoryId !== id);
+      state.categories = state.categories.filter((c) => c.id !== id)
+      state.items = state.items.filter((i) => i.categoryId !== id)
     },
 
     addItem(data) {
-      state.items.push({ ...data, id: uid('itm'), price: Number(data.price) });
+      state.items.push({ ...data, id: `itm_${Date.now()}`, price: Number(data.price) })
     },
     updateItem(id, data) {
-      const i = state.items.find((x) => x.id === id);
-      if (i) Object.assign(i, data, { price: Number(data.price) });
+      const i = state.items.find((x) => x.id === id)
+      if (i) Object.assign(i, data, { price: Number(data.price) })
     },
     deleteItem(id) {
-      state.items = state.items.filter((i) => i.id !== id);
+      state.items = state.items.filter((i) => i.id !== id)
     },
-    toggleAvailability(id) {
-      const i = state.items.find((x) => x.id === id);
-      if (i) i.available = !i.available;
+    async toggleAvailability(id) {
+      const i = state.items.find((x) => x.id === id)
+      if (!i) return
+      const prev = i.available
+      i.available = !prev
+      try {
+        await updateMenuItemAvailability(id, i.available ? 'available' : 'unavailable')
+      } catch (err) {
+        i.available = prev
+        error.value = err.message || 'Unable to update item availability.'
+      }
     },
-  };
+  }
 }

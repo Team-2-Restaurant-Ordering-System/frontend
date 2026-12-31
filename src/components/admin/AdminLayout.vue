@@ -2,6 +2,8 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../../composables/useAuth'
+import Notifications from '../../pages/admin/Dashbord/Notifications.vue'
+import { getServicePeriodLabel } from '../../utils/servicePeriod'
 import {
   Armchair,
   Bell,
@@ -76,8 +78,8 @@ const managementLinks = [
 ]
 
 const accountLinks = [
-  { label: 'Notifications', icon: Bell, to: '/admin/staff?tab=notifications', permissions: [] },
-  { label: 'My Profile', icon: CircleUser, to: '/admin/staff?tab=profile', permissions: [] },
+  { label: 'Notifications', icon: Bell, to: '/admin/staff?tab=notifications', permissions: ['manage_users'] },
+  { label: 'My Profile', icon: CircleUser, to: '/admin/staff?tab=profile', permissions: ['manage_users'] },
   { label: 'Settings', icon: Settings, to: '/admin/settings', permissions: ['view_dashboard'] }
 ]
 
@@ -93,8 +95,10 @@ const visibleAccountLinks = computed(() =>
   accountLinks.filter((item) => !item.permissions?.length || hasAnyPermission(...item.permissions))
 )
 
+const serviceLabel = computed(() => `${getServicePeriodLabel()} Active`)
+
 const userInitials = computed(() => {
-  const name = user.value?.name || 'Marcus Vance'
+  const name = user.value?.name || 'Account'
   return name
     .split(' ')
     .filter(Boolean)
@@ -133,12 +137,12 @@ function isActive(item) {
 </script>
 
 <template>
-  <div class="min-h-screen bg-slate-50 font-sans text-slate-800 antialiased">
+  <div class="min-h-screen bg-[#EFEAD8] font-sans text-[#1D3B30] antialiased">
     <!-- Top Header Bar -->
-    <header class="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-slate-200 bg-white px-4 lg:px-6 print:hidden">
+    <header class="fixed inset-x-0 top-0 z-40 flex h-16 items-center justify-between border-b border-[#DFD7C1] bg-[#FAF7EE]/95 px-4 backdrop-blur-md lg:px-6 print:hidden">
       <div class="flex items-center gap-3">
         <button
-          class="inline-flex size-9 items-center justify-center rounded-lg border border-slate-200 text-slate-600 hover:bg-slate-100 lg:hidden"
+          class="inline-flex size-9 items-center justify-center rounded-lg border border-[#DFD7C1] bg-white/80 text-[#1D4D3E] hover:bg-[#EFEAD8] lg:hidden"
           type="button"
           :aria-label="sidebarOpen ? 'Close navigation' : 'Open navigation'"
           @click="sidebarOpen = !sidebarOpen"
@@ -148,28 +152,28 @@ function isActive(item) {
         </button>
 
         <router-link to="/admin" class="flex items-center gap-2.5">
-          <div class="grid size-9 place-items-center rounded-xl bg-emerald-800 text-white shadow-sm">
+          <div class="grid size-9 place-items-center rounded-xl bg-[#1D4D3E] text-[#F2C94C] shadow-sm">
             <UtensilsCrossed :size="18" />
           </div>
           <div class="leading-tight">
-            <span class="block text-base font-bold tracking-tight text-slate-900">RestaurantOS</span>
-            <span class="block text-[11px] font-medium uppercase tracking-wider text-slate-500">Admin Operations</span>
+            <span class="block font-display text-base font-extrabold tracking-tight text-[#1D4D3E]">RestaurantOS</span>
+            <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#5A6B62]">Admin Operations</span>
           </div>
         </router-link>
 
-        <span class="ml-2 hidden rounded-full bg-emerald-50 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 lg:inline-block">
+        <span class="ml-2 hidden rounded-full bg-[#F2C94C]/35 px-2.5 py-0.5 text-xs font-bold text-[#1D4D3E] lg:inline-block">
           v2.4 Live
         </span>
       </div>
 
       <div class="flex items-center gap-3 lg:gap-5">
         <!-- Live Service Status Pill -->
-        <div class="hidden items-center gap-2 rounded-full border border-emerald-200 bg-emerald-50/70 px-3 py-1 text-xs font-medium text-emerald-800 md:flex">
+        <div class="hidden items-center gap-2 rounded-full border border-[#E5C965] bg-[#FDF5D7] px-3 py-1 text-xs font-semibold text-[#1D4D3E] md:flex">
           <span class="relative flex size-2">
-            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75"></span>
-            <span class="relative inline-flex size-2 rounded-full bg-emerald-600"></span>
+            <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#D9A726] opacity-75"></span>
+            <span class="relative inline-flex size-2 rounded-full bg-[#1D4D3E]"></span>
           </span>
-          Lunch Service Active
+          {{ serviceLabel }}
         </div>
 
         <!-- Back to Customer View Link -->
@@ -181,26 +185,18 @@ function isActive(item) {
           <ExternalLink :size="13" />
         </router-link>
 
-        <!-- Notifications -->
-        <button
-          class="relative grid size-9 place-items-center rounded-lg text-slate-500 hover:bg-slate-100"
-          type="button"
-          aria-label="Notifications"
-        >
-          <Bell :size="18" />
-          <span class="absolute right-2 top-2 size-2 rounded-full bg-rose-500"></span>
-        </button>
+        <Notifications />
 
-        <div class="h-6 w-px bg-slate-200"></div>
+        <div class="h-6 w-px bg-[#DFD7C1]"></div>
 
         <!-- User Profile Pill -->
         <div class="flex items-center gap-2.5">
-          <div class="grid size-8 place-items-center rounded-full bg-gradient-to-tr from-emerald-700 to-teal-500 text-xs font-bold text-white shadow-sm">
+          <div class="grid size-8 place-items-center rounded-full bg-[#1D4D3E] text-xs font-bold text-[#F2C94C] shadow-sm">
             {{ userInitials }}
           </div>
           <div class="hidden text-left sm:block">
-            <p class="text-xs font-bold text-slate-800">{{ user?.name || 'Marcus Vance' }}</p>
-            <p class="text-[11px] capitalize text-slate-500">{{ roleName || 'Head Floor Manager' }}</p>
+            <p class="text-xs font-bold text-slate-800">{{ user?.name || 'Account' }}</p>
+            <p class="text-[11px] capitalize text-slate-500">{{ roleName || 'Staff' }}</p>
           </div>
           <ChevronDown :size="14" class="hidden text-slate-400 sm:block" />
         </div>
@@ -216,7 +212,7 @@ function isActive(item) {
 
     <!-- Sidebar Navigation -->
     <aside
-      class="fixed bottom-0 left-0 top-16 z-40 w-64 border-r border-slate-200 bg-white transition-transform duration-200 ease-in-out lg:translate-x-0 print:hidden"
+      class="fixed bottom-0 left-0 top-16 z-40 w-64 border-r border-[#DFD7C1] bg-[#FAF7EE] transition-transform duration-200 ease-in-out lg:translate-x-0 print:hidden"
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
     >
       <div class="flex h-full flex-col justify-between overflow-y-auto p-4">
@@ -383,15 +379,15 @@ function isActive(item) {
         </nav>
 
         <!-- Sidebar Footer Status & Logout -->
-        <div class="mt-4 space-y-2.5 rounded-xl border border-slate-200/70 bg-slate-50 p-3 text-xs">
+        <div class="mt-4 space-y-2.5 rounded-xl border border-[#DFD7C1] bg-[#EFEAD8]/70 p-3 text-xs">
           <div>
-            <div class="flex items-center justify-between text-slate-500">
+            <div class="flex items-center justify-between text-[#4E5D55]">
               <span>POS Sync</span>
-              <span class="inline-flex items-center gap-1 font-semibold text-emerald-700">
-                <span class="size-1.5 rounded-full bg-emerald-500"></span> Connected
+              <span class="inline-flex items-center gap-1 font-semibold text-[#1D4D3E]">
+                <span class="size-1.5 rounded-full bg-[#1D4D3E]"></span> Connected
               </span>
             </div>
-            <p class="mt-0.5 text-[11px] text-slate-400">8/8 Terminals Online</p>
+            <p class="mt-0.5 text-[11px] text-[#6B7A72]">{{ serviceLabel }}</p>
           </div>
           <button
             type="button"

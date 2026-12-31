@@ -1,8 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { computed, ref } from 'vue'
 import {
   BadgeCheck,
-  Building2,
   CalendarDays,
   CircleCheck,
   Clock3,
@@ -19,6 +18,20 @@ const props = defineProps({
   changed: { type: Boolean, required: true },
 })
 const emit = defineEmits(['update:profile', 'save'])
+
+const initials = computed(() =>
+  String(props.profile?.name || 'A')
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((part) => part[0].toUpperCase())
+    .join('') || 'A',
+)
+
+const displayRole = computed(() => {
+  const r = props.profile?.role || props.profile?.title || 'Administrator'
+  return r.charAt(0).toUpperCase() + r.slice(1)
+})
 
 const twoFactorEnabled = ref(true)
 const emailAlertsEnabled = ref(true)
@@ -61,32 +74,28 @@ function submitPassword() {
         <div class="-mt-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
           <div class="flex items-end gap-4">
             <div class="grid size-20 shrink-0 place-items-center rounded-2xl border-4 border-white bg-gradient-to-tr from-emerald-700 to-teal-500 text-2xl font-bold text-white shadow-md">
-              MV
+              {{ initials }}
             </div>
             <div class="pb-1">
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-xl font-bold text-slate-900">{{ profile.name }}</h2>
+                <h2 class="text-xl font-bold text-slate-900">{{ profile.name || 'Account' }}</h2>
                 <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
                   <BadgeCheck :size="13" />
-                  Super Admin
+                  {{ displayRole }}
                 </span>
               </div>
-              <p class="mt-0.5 text-xs text-slate-500">{{ profile.title }} · {{ profile.email }}</p>
+              <p class="mt-0.5 text-xs text-slate-500">{{ profile.title || displayRole }} · {{ profile.email }}</p>
             </div>
           </div>
 
           <div class="flex flex-wrap gap-2 text-xs">
             <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
-              <Building2 :size="13" class="text-slate-400" />
-              Main Flagship
-            </span>
-            <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
               <MonitorCheck :size="13" class="text-emerald-600" />
-              All 8 POS Terminals
+              {{ profile.status === 'active' ? 'Active Account' : (profile.status || 'Active') }}
             </span>
             <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
               <CalendarDays :size="13" class="text-slate-400" />
-              Joined Jan 2024
+              Live API Profile
             </span>
           </div>
         </div>
@@ -256,7 +265,7 @@ function submitPassword() {
             </p>
             <p class="flex items-center gap-2 text-slate-500">
               <Clock3 :size="14" class="text-slate-400" />
-              Last sign in: Today, 9:42 AM
+              Authenticated session active
             </p>
           </div>
         </div>

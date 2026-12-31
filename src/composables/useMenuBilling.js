@@ -1,13 +1,16 @@
-import { reactive, watch } from 'vue'
+import { reactive, ref } from 'vue'
+import { fetchCategories } from '../services/category.js'
+import { fetchMenuItems } from '../services/menuItem.js'
+import { createOrder } from '../services/order.js'
+import { createPayment, updatePaymentStatus } from '../services/payment.js'
 
-/* ---------- Settings (change these) ---------- */
-export const RESTAURANT_NAME = 'Team 2 Restaurant'
-export const TAX_RATE = 0.1 // 10% VAT. Set to 0 for no tax.
+export const RESTAURANT_NAME = 'RestaurantOS'
+export const TAX_RATE = 0
 
 export const money = (n) => `$${Number(n || 0).toFixed(2)}`
 
 export function calcTotals(lines, discountPercent = 0) {
-  const subtotal = lines.reduce((s, l) => s + l.price * l.qty, 0)
+  const subtotal = lines.reduce((s, l) => s + Number(l.price || 0) * Number(l.qty || 0), 0)
   const pct = Math.min(Math.max(Number(discountPercent) || 0, 0), 100)
   const discount = subtotal * (pct / 100)
   const tax = (subtotal - discount) * TAX_RATE
@@ -15,58 +18,46 @@ export function calcTotals(lines, discountPercent = 0) {
   return { subtotal, discount, tax, total }
 }
 
-/* ---------- Storage ----------
-   Data is saved in the browser (localStorage) so the pages work right away.
-   When the backend API is ready, replace the actions below with API calls
-   (fetch/axios) and keep the same function names. */
-const KEY = 'menu-billing-v1'
-
-const seed = {
-  categories: [
-    { id: 'c1', name: 'Main Dishes' },
-    { id: 'c2', name: 'Drinks' },
-    { id: 'c3', name: 'Desserts' },
-  ],
-  items: [
-    { id: 'i1', categoryId: 'c1', name: 'Classic Burger', price: 8.99, description: '', imageUrl: '', available: true },
-    { id: 'i2', categoryId: 'c1', name: 'Margherita Pizza', price: 12.5, description: '', imageUrl: '', available: true },
-    { id: 'i3', categoryId: 'c2', name: 'Iced Lemon Tea', price: 3.5, description: '', imageUrl: '', available: true },
-    { id: 'i4', categoryId: 'c2', name: 'Fresh Orange Juice', price: 4, description: '', imageUrl: '', available: true },
-    { id: 'i5', categoryId: 'c3', name: 'Chocolate Cake', price: 5, description: '', imageUrl: '', available: true },
-  ],
+const state = reactive({
+  categories: [],
+  items: [],
   bills: [],
   nextBillNo: 1,
-}
+})
 
-function load() {
+const loading = ref(false)
+const loaded = ref(false)
+
+async function loadMenu(force = false) {
+  if (loading.value || (loaded.value && !force)) return
+  loading.value = true
   try {
-    const raw = localStorage.getItem(KEY)
-    return raw ? JSON.parse(raw) : structuredClone(seed)
+    const [catRes, itemRes] = await Promise.all([
+      fetchCategories(),
+      fetchMenuItems({ per_page: 100 }),
+    ])
+    const catList = Array.isArray(catRes?.data) ? catRes.data : Array.isArray(catRes?.data?.data) ? catRes.data.data : []
+    const itemList = Array.isArray(itemRes?.data) ? itemRes.data : Array.isArray(itemRes?.data?.data) ? itemRes.data.data : []
+    state.categories = catList.map((c) => ({ id: c.id, name: c.name }))
+    state.items = itemList.map((i) => ({
+      id: i.id,
+      categoryId: i.category_id,
+      name: i.name,
+      price: Number(i.price || 0),
+      description: i.description || '',
+      imageUrl: i.image_url || i.image || '',
+      available: i.status !== 'unavailable',
+    }))
+    loaded.value = true
   } catch {
-    return structuredClone(seed)
+    // Keep current loaded state cleanly
+  } finally {
+    loading.value = false
   }
 }
 
-// One shared state for every page (module-level singleton)
-const state = reactive(load())
-
-watch(
-  state,
-  () => {
-    try {
-      localStorage.setItem(KEY, JSON.stringify(state))
-    } catch {
-      /* storage full or blocked: ignore */
-    }
-  },
-  { deep: true }
-)
-
-const uid = (p) => p + Math.random().toString(36).slice(2, 9)
-
-/* Categories */
 function addCategory({ name }) {
-  state.categories.push({ id: uid('c'), name })
+  state.categories.push({ id: `c_${Date.now()}`, name })
 }
 function updateCategory(id, { name }) {
   const c = state.categories.find((c) => c.id === id)
@@ -74,12 +65,11 @@ function updateCategory(id, { name }) {
 }
 function deleteCategory(id) {
   state.categories = state.categories.filter((c) => c.id !== id)
-  state.items = state.items.filter((i) => i.categoryId !== id) // its items are removed too
+  state.items = state.items.filter((i) => i.categoryId !== id)
 }
 
-/* Menu items */
 function addItem(item) {
-  state.items.push({ ...item, id: uid('i') })
+  state.items.push({ ...item, id: `i_${Date.now()}` })
 }
 function updateItem(id, item) {
   const i = state.items.find((i) => i.id === id)
@@ -89,10 +79,9 @@ function deleteItem(id) {
   state.items = state.items.filter((i) => i.id !== id)
 }
 
-/* Bills */
 function createBill({ tableNo, lines, discountPercent }) {
   const bill = {
-    id: uid('b'),
+    id: `b_${Date.now()}`,
     billNo: state.nextBillNo++,
     tableNo,
     lines,
@@ -104,10 +93,12 @@ function createBill({ tableNo, lines, discountPercent }) {
   state.bills.unshift(bill)
   return bill.id
 }
+
 function getBill(id) {
   return state.bills.find((b) => b.id === id)
 }
-function payBill(id, { method, tendered }) {
+
+async function payBill(id, { method, tendered }) {
   const b = getBill(id)
   if (!b) return
   b.status = 'paid'
@@ -115,16 +106,56 @@ function payBill(id, { method, tendered }) {
   b.tendered = method === 'cash' ? tendered : b.total
   b.change = method === 'cash' ? Math.max(tendered - b.total, 0) : 0
   b.paidAt = new Date().toISOString()
+
+  if (localStorage.getItem('token') && b.lines?.length) {
+    try {
+      const orderRes = await createOrder({
+        order_type: 'takeaway',
+        note: `Cashier bill (${b.tableNo})`,
+        items: b.lines
+          .filter((l) => Number.isInteger(Number(l.itemId)))
+          .map((l) => ({ menu_item_id: Number(l.itemId), quantity: Number(l.qty || 1) })),
+      })
+      const orderId = orderRes?.data?.id
+      if (orderId) {
+        const payRes = await createPayment({
+          order_id: orderId,
+          amount: Number(b.total),
+          payment_method: ['cash', 'card', 'qr', 'bank_transfer'].includes(method) ? method : 'cash',
+        })
+        const payId = payRes?.data?.id
+        if (payId) {
+          await updatePaymentStatus(payId, { status: 'paid' })
+        }
+      }
+    } catch {
+      // Allow local receipt view if quick-bill lacks session permissions
+    }
+  }
 }
+
 function deleteBill(id) {
   state.bills = state.bills.filter((b) => b.id !== id)
 }
 
 export function useMenuBilling() {
+  if (!loaded.value && !loading.value) {
+    loadMenu()
+  }
+
   return {
     state,
-    addCategory, updateCategory, deleteCategory,
-    addItem, updateItem, deleteItem,
-    createBill, getBill, payBill, deleteBill,
+    loading,
+    refreshMenu: () => loadMenu(true),
+    addCategory,
+    updateCategory,
+    deleteCategory,
+    addItem,
+    updateItem,
+    deleteItem,
+    createBill,
+    getBill,
+    payBill,
+    deleteBill,
   }
 }

@@ -1,10 +1,9 @@
 import { onMounted, ref } from 'vue'
-import { initialRoles, permissionNames as fallbackPermissionNames } from '../data/roleData'
 import { roleService } from '../services/roleService'
 
 export function useRoles(onPermissionChange = () => {}) {
-  const roles = ref(initialRoles.map((role) => ({ ...role, permissions: { ...role.permissions } })))
-  const permissionList = ref([...fallbackPermissionNames])
+  const roles = ref([])
+  const permissionList = ref([])
   const permissionIdByName = ref({})
   const loading = ref(false)
   const syncing = ref(false)
@@ -19,31 +18,27 @@ export function useRoles(onPermissionChange = () => {}) {
       const apiPermissions = res.permissions || []
       const apiRoles = res.roles || []
 
-      if (apiPermissions.length > 0) {
-        permissionList.value = apiPermissions.map((p) => p.name)
-        const idMap = {}
-        for (const p of apiPermissions) {
-          idMap[p.name] = p.id
-        }
-        permissionIdByName.value = idMap
+      permissionList.value = apiPermissions.map((p) => p.name)
+      const idMap = {}
+      for (const p of apiPermissions) {
+        idMap[p.name] = p.id
       }
+      permissionIdByName.value = idMap
 
-      if (apiRoles.length > 0) {
-        roles.value = apiRoles.map((r) => {
-          const grantedNames = new Set((r.permissions || []).map((p) => p.name))
-          const permMap = {}
-          for (const pName of permissionList.value) {
-            permMap[pName] = grantedNames.has(pName)
-          }
-          return {
-            id: r.id,
-            name: r.name,
-            summary: r.description || `${r.name} role access`,
-            members: r.users_count ?? 0,
-            permissions: permMap,
-          }
-        })
-      }
+      roles.value = apiRoles.map((r) => {
+        const grantedNames = new Set((r.permissions || []).map((p) => p.name))
+        const permMap = {}
+        for (const pName of permissionList.value) {
+          permMap[pName] = grantedNames.has(pName)
+        }
+        return {
+          id: r.id,
+          name: r.name,
+          summary: r.description || `${r.name} role access`,
+          members: r.users_count ?? 0,
+          permissions: permMap,
+        }
+      })
     } catch (e) {
       error.value = e.message || 'Unable to load roles from API.'
     } finally {
