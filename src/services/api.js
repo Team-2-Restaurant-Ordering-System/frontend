@@ -1,4 +1,5 @@
-const API_URL = import.meta.env?.VITE_API_URL || '/api'
+const rawApiUrl = String(import.meta.env?.VITE_API_URL || '/api').trim().replace(/\/+$/, '')
+export const API_URL = rawApiUrl || '/api'
 
 export function buildQuery(params = {}) {
   const clean = Object.fromEntries(

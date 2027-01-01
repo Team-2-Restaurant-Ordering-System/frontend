@@ -192,7 +192,8 @@ const routes = [
   { path: '/cashier', name: 'Cashier', component: () => import('../pages/admin/billing/BillingCheckoutPage.vue') },
   { path: '/billing', name: 'Billing', component: () => import('../pages/billing/BillingPage.vue') },
   { path: '/payment/:id', name: 'Payment', component: () => import('../pages/payment/PaymentPage.vue') },
-  { path: '/receipt/:id', name: 'LegacyReceipt', component: () => import('../pages/receipt/ReceiptPage.vue') }
+  { path: '/receipt/:id', name: 'LegacyReceipt', component: () => import('../pages/receipt/ReceiptPage.vue') },
+  { path: '/:pathMatch(.*)*', redirect: '/home' }
 ]
 
 const router = createRouter({
