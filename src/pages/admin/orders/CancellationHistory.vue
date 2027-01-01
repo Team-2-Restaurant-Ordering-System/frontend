@@ -61,7 +61,7 @@ const money = (amount) => `$${Number(amount || 0).toFixed(2)}`
 
 <template>
   <AdminLayout>
-    <div class="mx-auto max-w-6xl">
+    <div>
       <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
         <div>
           <RouterLink to="/admin/orders" class="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-emerald-800">
@@ -70,9 +70,9 @@ const money = (amount) => `$${Number(amount || 0).toFixed(2)}`
           <div class="flex items-start gap-3">
             <span class="grid size-11 shrink-0 place-items-center rounded-xl bg-rose-50 text-rose-700"><XCircle :size="21" /></span>
             <div>
-              <p class="text-xs font-bold uppercase tracking-[0.18em] text-rose-700">Order records</p>
-              <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-900">Cancellation history</h1>
-              <p class="mt-2 text-sm text-slate-500">Review cancelled orders, reasons, and staff records.</p>
+              <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-rose-700">Order records</p>
+              <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">Cancellation history</h1>
+              <p class="mt-1 text-sm text-[#5A6B62]">Review cancelled orders, reasons, and staff records.</p>
             </div>
           </div>
         </div>

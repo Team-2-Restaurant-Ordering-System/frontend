@@ -70,7 +70,7 @@ async function handleLogout() {
 const navItems = [
   { key: 'dashboard', label: 'Kitchen Dashboard', to: '/kitchen/dashboard', icon: LayoutDashboard },
   { key: 'display', label: 'Kitchen Display (KDS)', to: '/kitchen', icon: ChefHat },
-  { key: 'lists', label: '86 List', to: '/kitchen/lists', icon: CircleAlert, badge: '86' },
+  { key: 'lists', label: 'Out of Stock', to: '/kitchen/lists', icon: CircleAlert },
   { key: 'history', label: 'Order History', to: '/kitchen/order-history', icon: RefreshCw },
 ]
 
@@ -83,24 +83,29 @@ const accountItems = [
 <template>
   <div class="min-h-screen bg-[#EFEAD8] font-sans text-[#1D3B30] antialiased">
     <!-- Desktop Sidebar -->
-    <aside class="fixed inset-y-0 left-0 z-40 hidden w-60 flex-col border-r border-[#DFD7C1] bg-[#FAF7EE] lg:flex">
-      <div class="flex h-16 items-center border-b border-[#E8E1CC] px-5">
+    <aside class="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-[#DFD7C1] bg-[#FAF7EE] lg:flex">
+      <div class="flex h-16 items-center border-b border-[#E8E1CC] px-4">
         <KitchenBrand to="/kitchen" class="w-full" />
       </div>
 
-      <nav class="flex-1 overflow-y-auto px-3 py-5" aria-label="Kitchen operations">
-        <p class="px-2.5 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Kitchen Operations</p>
+      <nav class="scrollbar-none flex-1 overflow-y-auto px-3 py-4" aria-label="Kitchen operations">
+        <p class="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Kitchen Operations</p>
         <div class="space-y-1">
           <RouterLink
             v-for="item in navItems"
             :key="item.key"
             :to="item.to"
-            class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition"
+            class="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] transition"
             :class="activePage === item.key
               ? 'bg-emerald-800 font-semibold text-white shadow-sm'
               : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
           >
-            <component :is="item.icon" :size="17" class="shrink-0" />
+            <component
+              :is="item.icon"
+              :size="20"
+              class="shrink-0"
+              :class="activePage === item.key ? 'text-[#F2C94C]' : ''"
+            />
             <span class="truncate">{{ item.label }}</span>
             <span
               v-if="item.badge"
@@ -112,34 +117,39 @@ const accountItems = [
           </RouterLink>
         </div>
 
-        <div class="my-5 border-t border-slate-100"></div>
-        <p class="px-2.5 pb-2 text-[11px] font-bold uppercase tracking-wider text-slate-400">Account</p>
+        <div class="my-4 border-t border-slate-100"></div>
+        <p class="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">Account</p>
         <div class="space-y-1">
           <RouterLink
             v-for="item in accountItems"
             :key="item.key"
             :to="item.to"
-            class="flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm transition"
+            class="flex items-center gap-3 rounded-xl px-3 py-2 text-[13px] transition"
             :class="activePage === item.key
               ? 'bg-emerald-800 font-semibold text-white shadow-sm'
               : 'font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
           >
-            <component :is="item.icon" :size="17" class="shrink-0" />
+            <component
+              :is="item.icon"
+              :size="20"
+              class="shrink-0"
+              :class="activePage === item.key ? 'text-[#F2C94C]' : ''"
+            />
             <span>{{ item.label }}</span>
           </RouterLink>
           <button
             type="button"
-            class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 transition hover:bg-rose-50"
+            class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-left text-[13px] font-medium text-rose-600 transition hover:bg-rose-50"
             @click="handleLogout"
           >
-            <LogOut :size="17" class="shrink-0" />
+            <LogOut :size="20" class="shrink-0" />
             <span>Logout</span>
           </button>
         </div>
       </nav>
 
       <div class="border-t border-[#E8E1CC] p-3">
-        <div class="rounded-xl border border-[#DFD7C1] bg-[#EFEAD8]/70 px-3.5 py-2.5">
+        <div class="rounded-xl border border-[#DFD7C1] bg-[#EFEAD8]/70 px-3 py-2">
           <div class="flex items-center justify-between text-xs font-semibold text-[#1D4D3E]">
             <span>Kitchen Sync</span>
             <span class="inline-flex items-center gap-1.5 text-[#1D4D3E]">
@@ -170,20 +180,20 @@ const accountItems = [
           :class="activePage === item.key ? 'bg-emerald-800 font-semibold text-white' : 'font-medium text-slate-600 hover:bg-slate-100'"
           @click="mobileOpen = false"
         >
-          <component :is="item.icon" :size="16" /> {{ item.label }}
+          <component :is="item.icon" :size="20" /> {{ item.label }}
         </RouterLink>
         <button
           type="button"
           class="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-rose-600 hover:bg-rose-50"
           @click="handleLogout"
         >
-          <LogOut :size="16" /> Logout
+          <LogOut :size="20" /> Logout
         </button>
       </div>
     </aside>
 
     <!-- Main Column -->
-    <div class="lg:pl-60">
+    <div class="lg:pl-[232px]">
       <header class="sticky top-0 z-30 flex h-16 items-center justify-between border-b border-[#DFD7C1] bg-[#FAF7EE]/95 px-4 backdrop-blur-md sm:px-6">
         <div class="flex min-w-0 items-center gap-2 text-xs">
           <button
@@ -220,7 +230,7 @@ const accountItems = [
         </div>
       </header>
 
-      <main class="mx-auto max-w-[1500px] p-4 sm:p-6">
+      <main class="w-full max-w-[1680px] px-3 py-2.5 sm:px-4 sm:py-3">
         <slot />
       </main>
     </div>

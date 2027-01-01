@@ -158,7 +158,7 @@ onUnmounted(() => {
         <div class="flex flex-wrap items-start justify-between gap-4 border-b border-slate-200/80 pb-5">
           <div>
             <p class="text-[11px] font-bold uppercase tracking-wider text-emerald-700">Live Kitchen Tracker</p>
-            <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">#{{ order.order_number }}</h1>
+            <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">#{{ order.order_number }}</h1>
             <p class="mt-1 inline-flex items-center gap-1.5 text-xs text-slate-500">
               <Clock3 :size="13" />
               Table {{ order.session?.table?.table_number || 'Dine-In' }}

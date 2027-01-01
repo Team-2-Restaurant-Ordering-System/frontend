@@ -18,13 +18,10 @@ import {
   Clock3,
   Expand,
   RefreshCw,
-  Volume2,
-  VolumeX,
 } from '@lucide/vue'
 
 const stations = ['All Stations', 'Hot Line / Grill', 'Sauté & Pasta', 'Garde Manger', 'Dessert & Bar']
 const activeStation = ref('All Stations')
-const soundEnabled = ref(true)
 const lastBumped = ref(null)
 const completedOrdersData = ref([])
 const orders = ref([])
@@ -309,15 +306,6 @@ async function toggleFullscreen() {
           @click="recallLastBumped"
         >
           <RefreshCw :size="13" /> Recall Last Bumped
-        </button>
-        <button
-          type="button"
-          class="btn-3d-secondary grid size-9 place-items-center rounded-xl text-slate-600"
-          :aria-label="soundEnabled ? 'Mute sound' : 'Enable sound'"
-          @click="soundEnabled = !soundEnabled"
-        >
-          <Volume2 v-if="soundEnabled" :size="16" />
-          <VolumeX v-else :size="16" />
         </button>
         <button
           type="button"

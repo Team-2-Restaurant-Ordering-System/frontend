@@ -15,18 +15,28 @@ const rows = computed(() =>
 </script>
 
 <template>
-  <section class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-    <div class="mb-4 flex items-start justify-between gap-3">
-      <div class="flex items-start gap-3">
-        <ReceiptText :size="22" class="mt-0.5 text-slate-700" />
+  <section class="overflow-hidden rounded-[24px] border border-[#DFD7C1] bg-white shadow-2xs">
+    <div class="flex flex-wrap items-center justify-between gap-3 border-b border-[#EDE7D4] bg-[#FAF7EE] px-5 py-4">
+      <div class="flex items-center gap-3">
+        <div class="grid size-9 place-items-center rounded-xl bg-[#1D4D3E] text-[#F2C94C]">
+          <ReceiptText :size="17" />
+        </div>
         <div>
-          <h2 class="text-base font-bold text-slate-900">Recent Settlement Audit Log</h2>
-          <p class="text-xs text-slate-500">Latest settled payments for {{ operatorName }}</p>
+          <h2 class="text-sm font-extrabold text-[#1D4D3E]">Recent Settled Checks</h2>
+          <p class="text-[11px] text-[#5A6B62]">Latest payments processed for {{ operatorName }}</p>
         </div>
       </div>
-      <div class="flex items-center gap-2 text-[11px] font-semibold text-slate-600">
-        Live sync active
-        <button type="button" class="grid size-7 place-items-center rounded-lg bg-slate-100 text-slate-600 hover:bg-slate-200" aria-label="Refresh" @click="store.refresh()">
+
+      <div class="flex items-center gap-2 text-xs font-semibold text-[#5A6B62]">
+        <router-link to="/admin/billing/receipts" class="font-bold text-[#1D4D3E] hover:underline">
+          View All →
+        </router-link>
+        <button
+          type="button"
+          class="grid size-8 place-items-center rounded-xl border border-[#DFD7C1] bg-white text-[#1D4D3E] transition hover:bg-[#EFEAD8]"
+          aria-label="Refresh settled checks"
+          @click="store.refresh()"
+        >
           <RefreshCw :size="13" :class="store.loading.value ? 'animate-spin' : ''" />
         </button>
       </div>
@@ -34,37 +44,44 @@ const rows = computed(() =>
 
     <div class="overflow-x-auto">
       <table class="w-full min-w-[760px] text-left text-xs">
-        <thead class="text-[10px] font-bold uppercase tracking-wider text-slate-500">
-          <tr class="border-b border-slate-100">
-            <th class="py-2.5 pr-3">Time</th>
-            <th class="px-3 py-2.5">Receipt</th>
-            <th class="px-3 py-2.5">Table</th>
-            <th class="px-3 py-2.5">Staff</th>
-            <th class="px-3 py-2.5">Payment</th>
-            <th class="px-3 py-2.5 text-right">Subtotal</th>
-            <th class="px-3 py-2.5 text-right">Tip</th>
-            <th class="px-3 py-2.5 text-right">Total</th>
-            <th class="py-2.5 pl-3 text-center">Action</th>
+        <thead>
+          <tr class="text-[11px] font-bold uppercase tracking-wider">
+            <th class="px-5 py-3">Time</th>
+            <th class="px-4 py-3">Receipt</th>
+            <th class="px-4 py-3">Table</th>
+            <th class="px-4 py-3">Staff</th>
+            <th class="px-4 py-3">Payment</th>
+            <th class="px-4 py-3 text-right">Subtotal</th>
+            <th class="px-4 py-3 text-right">Tip</th>
+            <th class="px-4 py-3 text-right">Total</th>
+            <th class="px-5 py-3 text-right">Receipt</th>
           </tr>
         </thead>
-        <tbody class="divide-y divide-slate-100">
-          <tr v-for="r in rows" :key="r.id" class="hover:bg-slate-50/70">
-            <td class="whitespace-nowrap py-3.5 pr-3 text-slate-800">{{ formatTime(r.paidAt) }}</td>
-            <td class="whitespace-nowrap px-3 text-slate-700">#{{ r.id }}</td>
-            <td class="whitespace-nowrap px-3 text-slate-700">{{ r.table }}</td>
-            <td class="whitespace-nowrap px-3 text-slate-500">{{ r.server }}</td>
-            <td class="whitespace-nowrap px-3 text-slate-700">{{ r.methodLabel }}</td>
-            <td class="whitespace-nowrap px-3 text-right text-slate-600">{{ formatMoney(r.subtotal) }}</td>
-            <td class="whitespace-nowrap px-3 text-right text-slate-600">{{ formatMoney(r.tip) }}</td>
-            <td class="whitespace-nowrap px-3 text-right font-bold text-slate-900">{{ formatMoney(r.grandTotal) }}</td>
-            <td class="py-3.5 pl-3 text-center">
-              <router-link :to="`/admin/billing/receipts/${r.id}`" class="inline-grid size-7 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" :aria-label="`Open receipt ${r.id}`">
-                <ReceiptText :size="14" />
+        <tbody class="divide-y divide-[#EDE7D4]">
+          <tr v-for="r in rows" :key="r.id" class="transition hover:bg-[#FAF7EE]/80">
+            <td class="whitespace-nowrap px-5 py-3.5 text-[#4E5D55]">{{ formatTime(r.paidAt) }}</td>
+            <td class="whitespace-nowrap px-4 py-3.5 font-mono font-bold text-[#1D4D3E]">#{{ r.id }}</td>
+            <td class="whitespace-nowrap px-4 py-3.5 font-semibold text-[#1D4D3E]">{{ r.table }}</td>
+            <td class="whitespace-nowrap px-4 py-3.5 text-[#5A6B62]">{{ r.server }}</td>
+            <td class="whitespace-nowrap px-4 py-3.5">
+              <span class="rounded-full border border-[#DFD7C1] bg-[#FAF7EE] px-2.5 py-0.5 text-[11px] font-semibold text-[#1D4D3E]">
+                {{ r.methodLabel }}
+              </span>
+            </td>
+            <td class="whitespace-nowrap px-4 py-3.5 text-right text-[#4E5D55] tabular-nums">{{ formatMoney(r.subtotal) }}</td>
+            <td class="whitespace-nowrap px-4 py-3.5 text-right text-[#4E5D55] tabular-nums">{{ formatMoney(r.tip) }}</td>
+            <td class="whitespace-nowrap px-4 py-3.5 text-right font-extrabold text-[#1D4D3E] tabular-nums">{{ formatMoney(r.grandTotal) }}</td>
+            <td class="whitespace-nowrap px-5 py-3.5 text-right">
+              <router-link
+                :to="`/admin/billing/receipts/${r.id}`"
+                class="inline-flex items-center gap-1 rounded-lg border border-[#DFD7C1] bg-[#FAF7EE] px-2.5 py-1 text-[11px] font-bold text-[#1D4D3E] transition hover:bg-[#1D4D3E] hover:text-[#FAF7EE]"
+              >
+                <ReceiptText :size="12" /> Open
               </router-link>
             </td>
           </tr>
           <tr v-if="rows.length === 0">
-            <td colspan="9" class="py-10 text-center text-slate-400">No settled payments yet.</td>
+            <td colspan="9" class="py-10 text-center text-xs text-[#6B7A72]">No settled checks yet.</td>
           </tr>
         </tbody>
       </table>

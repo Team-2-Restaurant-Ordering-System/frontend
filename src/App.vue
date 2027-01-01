@@ -48,7 +48,7 @@ const activeClass = '!bg-emerald-50 !text-emerald-800'
         <!-- Current Seating Pill -->
         <div class="hidden items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3.5 py-1 text-xs font-medium text-slate-700 lg:flex">
           <span class="size-2 rounded-full bg-emerald-500 animate-pulse"></span>
-          <span>Table <strong class="text-slate-900">T-04</strong> · Dine-in</span>
+          <span>Table Service · <strong class="text-slate-900">Dine-in</strong></span>
         </div>
 
         <!-- Navigation Links -->

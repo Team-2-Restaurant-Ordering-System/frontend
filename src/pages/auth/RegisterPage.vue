@@ -40,7 +40,7 @@ async function submit() {
     :steps="['Register your account', 'Set up your profile information', 'Verify your identity through passport/ID']"
   >
     <form class="space-y-4" @submit.prevent="submit">
-      <h1 class="text-center text-xl font-bold text-slate-900">Join Us</h1>
+      <h1 class="text-center font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E]">Join Us</h1>
       <p v-if="error" role="alert" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{{ error }}</p>
       <AuthField v-model="email" label="Email" type="email" autocomplete="email" placeholder="name@ros.com" />
       <AuthField v-model="name" label="Full Name" autocomplete="name" placeholder="Juliette Karapetyan" />

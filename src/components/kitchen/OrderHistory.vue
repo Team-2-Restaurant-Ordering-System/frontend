@@ -99,9 +99,9 @@ function formatTime(value) {
   <KitchenRoleLayout active-page="history" page-title="Order History">
     <section class="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
-        <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-700">Kitchen Operations</p>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">Order History</h1>
-        <p class="mt-1 text-xs text-slate-500">Review recently completed and cancelled kitchen tickets.</p>
+        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D4D3E]">Kitchen Operations</p>
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">Order History</h1>
+        <p class="mt-1 text-sm text-[#5A6B62]">Review recently completed and cancelled kitchen tickets.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
         <button type="button" class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-white px-3 py-2.5 text-xs font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50" :disabled="loading" @click="loadHistory">

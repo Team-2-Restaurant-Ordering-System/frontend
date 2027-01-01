@@ -107,6 +107,11 @@ const routes = [
     component: () => import('../pages/admin/SettingsPage.vue')
   },
   {
+    path: '/admin/profile',
+    name: 'AdminProfile',
+    component: () => import('../pages/admin/AdminProfilePage.vue')
+  },
+  {
     path: '/preview',
     name: 'Preview',
     component: () => import('../pages/preview/PreviewPage.vue')
@@ -214,6 +219,7 @@ function requiredPermissionsForRoute(to) {
     return ['manage_users']
   }
   if (path.startsWith('/admin/settings')) return ['view_dashboard']
+  if (path === '/admin/profile') return []
   if (path.startsWith('/waiter')) return ['create_orders', 'view_orders']
   return []
 }
@@ -241,6 +247,7 @@ function isRouteAllowedForRole(to, role, hasAnyPermission) {
       path === '/admin/orders' ||
       path.startsWith('/admin/orders/') ||
       path === '/admin/kitchen-bar' ||
+      path === '/admin/profile' ||
       path === '/billing' ||
       path.startsWith('/payment/') ||
       path.startsWith('/receipt/')

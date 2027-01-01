@@ -25,8 +25,8 @@ const submitting = ref(false)
 const pendingIds = reactive({})
 let noticeTimer = null
 
-const filters = ['All', '86 List', 'Available']
-const unavailableCount = computed(() => items.value.filter((item) => item.status === '86').length)
+const filters = ['All', 'Out of Stock', 'Available']
+const unavailableCount = computed(() => items.value.filter((item) => item.status === 'Sold Out').length)
 const availableItemNames = computed(() =>
   items.value.filter((item) => item.status === 'Available').map((item) => item.name)
 )
@@ -34,7 +34,7 @@ const filteredItems = computed(() => {
   const query = searchQuery.value.trim().toLowerCase()
   return items.value.filter((item) => {
     const matchesStatus = activeFilter.value === 'All'
-      || (activeFilter.value === '86 List' ? item.status === '86' : item.status === 'Available')
+      || (activeFilter.value === 'Out of Stock' ? item.status === 'Sold Out' : item.status === 'Available')
     const matchesSearch = !query || [item.name, item.category, item.reason].some((value) => value.toLowerCase().includes(query))
     return matchesStatus && matchesSearch
   })
@@ -45,7 +45,7 @@ const mapMenuItem = (item) => ({
   name: item.name,
   category: item.category?.name || categories.value.find((category) => category.id === item.category_id)?.name || 'Uncategorized',
   reason: item.description || 'Temporarily unavailable',
-  status: item.status === 'unavailable' ? '86' : 'Available',
+  status: item.status === 'unavailable' ? 'Sold Out' : 'Available',
   updatedAt: item.updated_at || new Date().toISOString(),
 })
 
@@ -66,19 +66,19 @@ async function addItem() {
 
   const existing = items.value.find((item) => item.name.toLowerCase() === name.toLowerCase())
   if (existing) {
-    if (existing.status === '86') {
-      formError.value = `"${existing.name}" is already on the 86 List.`
+    if (existing.status === 'Sold Out') {
+      formError.value = `"${existing.name}" is already marked Out of Stock.`
       return
     }
     submitting.value = true
     try {
       await updateMenuItemAvailability(existing.id, 'unavailable')
-      existing.status = '86'
+      existing.status = 'Sold Out'
       existing.updatedAt = new Date().toISOString()
       itemName.value = ''
       itemReason.value = ''
       activeFilter.value = 'All'
-      showSavedNotice(`"${existing.name}" marked 86 (Unavailable).`)
+      showSavedNotice(`"${existing.name}" marked Out of Stock.`)
     } catch (error) {
       apiError.value = error.message || 'Unable to mark this menu item unavailable.'
     } finally {
@@ -106,7 +106,7 @@ async function addItem() {
     itemName.value = ''
     itemReason.value = ''
     activeFilter.value = 'All'
-    showSavedNotice('86 List updated.')
+    showSavedNotice('Out of stock list updated.')
   } catch (error) {
     apiError.value = error.status === 403
       ? 'Choose an existing menu item from the suggestions above to mark it unavailable (creating brand-new menu items requires Menu Manager access).'
@@ -120,12 +120,12 @@ async function toggleAvailability(item) {
   if (pendingIds[item.id]) return
   const prevStatus = item.status
   const prevUpdatedAt = item.updatedAt
-  const nextUnavailable = prevStatus !== '86'
+  const nextUnavailable = prevStatus !== 'Sold Out'
   const apiStatus = nextUnavailable ? 'unavailable' : 'available'
 
   pendingIds[item.id] = true
   apiError.value = ''
-  item.status = nextUnavailable ? '86' : 'Available'
+  item.status = nextUnavailable ? 'Sold Out' : 'Available'
   item.updatedAt = new Date().toISOString()
 
   try {
@@ -133,7 +133,7 @@ async function toggleAvailability(item) {
     if (res?.data?.updated_at) {
       item.updatedAt = res.data.updated_at
     }
-    showSavedNotice(`${item.name} marked ${nextUnavailable ? '86 (Unavailable)' : 'Available'}.`)
+    showSavedNotice(`${item.name} marked ${nextUnavailable ? 'Out of Stock' : 'Available'}.`)
   } catch (error) {
     item.status = prevStatus
     item.updatedAt = prevUpdatedAt
@@ -175,12 +175,12 @@ onMounted(loadMenuAvailability)
 </script>
 
 <template>
-  <KitchenRoleLayout active-page="lists" page-title="86 List">
+  <KitchenRoleLayout active-page="lists" page-title="Out of Stock">
     <section class="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
-        <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-700">Kitchen Operations</p>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">86 List</h1>
-        <p class="mt-1 text-xs text-slate-500">Manage unavailable menu items and restore them when they are back in stock.</p>
+        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D4D3E]">Kitchen Operations</p>
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">Out of Stock Items</h1>
+        <p class="mt-1 text-sm text-[#5A6B62]">Mark sold-out menu items unavailable and restore them when back in stock.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2 self-start sm:self-auto">
         <button
@@ -207,7 +207,7 @@ onMounted(loadMenuAvailability)
       Loading menu availability…
     </p>
 
-    <section class="mb-5 grid gap-3 sm:grid-cols-3" aria-label="86 List summary">
+    <section class="mb-5 grid gap-3 sm:grid-cols-3" aria-label="Out of stock summary">
       <article class="rounded-xl border border-slate-200 bg-white p-4 shadow-sm">
         <p class="text-xs font-medium text-slate-500">Unavailable items</p><p class="mt-2 text-2xl font-bold text-rose-600">{{ unavailableCount }}</p>
       </article>
@@ -222,7 +222,7 @@ onMounted(loadMenuAvailability)
     <section class="mb-5 rounded-xl border border-slate-200 bg-white p-4 shadow-sm sm:p-5">
       <div class="mb-4">
         <h2 class="text-sm font-bold text-slate-900">Add unavailable item</h2>
-        <p class="mt-1 text-[11px] text-slate-500">Adding an item marks it 86 for kitchen staff until it is restored.</p>
+        <p class="mt-1 text-[11px] text-slate-500">Adding an item marks it sold out so staff and guests cannot order it until restored.</p>
       </div>
       <form class="grid gap-3 sm:grid-cols-2 lg:grid-cols-[1.3fr_1fr_1.4fr_auto]" @submit.prevent="addItem">
         <label class="text-[10px] font-semibold text-slate-600">Menu item
@@ -240,7 +240,7 @@ onMounted(loadMenuAvailability)
         <label class="text-[10px] font-semibold text-slate-600">Reason
           <input v-model="itemReason" maxlength="120" placeholder="Optional reason" class="mt-1.5 h-9 w-full rounded-md border border-slate-200 px-3 text-xs outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100" />
         </label>
-        <button type="submit" :disabled="loading || submitting || categories.length === 0" class="inline-flex h-9 items-center justify-center gap-1.5 self-end rounded-md bg-emerald-950 px-3 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"><Plus :size="14" />{{ submitting ? 'Saving…' : 'Mark 86' }}</button>
+        <button type="submit" :disabled="loading || submitting || categories.length === 0" class="inline-flex h-9 items-center justify-center gap-1.5 self-end rounded-md bg-emerald-950 px-3 text-xs font-semibold text-white hover:bg-emerald-900 disabled:cursor-not-allowed disabled:opacity-50"><Plus :size="14" />{{ submitting ? 'Saving…' : 'Mark Sold Out' }}</button>
       </form>
       <p v-if="formError" class="mt-2 text-[11px] text-rose-600" role="alert">{{ formError }}</p>
     </section>
@@ -260,16 +260,16 @@ onMounted(loadMenuAvailability)
       </div>
       <div class="divide-y divide-slate-100">
         <article v-for="item in filteredItems" :key="item.id" class="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center sm:px-5">
-          <div class="grid size-9 shrink-0 place-items-center rounded-lg" :class="item.status === '86' ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-700'">
-            <AlertCircle v-if="item.status === '86'" :size="17" /><Check v-else :size="17" />
+          <div class="grid size-9 shrink-0 place-items-center rounded-lg" :class="item.status === 'Sold Out' ? 'bg-rose-50 text-rose-600' : 'bg-emerald-50 text-emerald-700'">
+            <AlertCircle v-if="item.status === 'Sold Out'" :size="17" /><Check v-else :size="17" />
           </div>
           <div class="min-w-0 flex-1">
-            <div class="flex flex-wrap items-center gap-2"><h3 class="text-xs font-bold text-slate-800">{{ item.name }}</h3><span class="rounded-full px-2 py-0.5 text-[9px] font-semibold" :class="item.status === '86' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'">{{ item.status }}</span></div>
+            <div class="flex flex-wrap items-center gap-2"><h3 class="text-xs font-bold text-slate-800">{{ item.name }}</h3><span class="rounded-full px-2 py-0.5 text-[9px] font-semibold" :class="item.status === 'Sold Out' ? 'bg-rose-50 text-rose-700' : 'bg-emerald-50 text-emerald-700'">{{ item.status }}</span></div>
             <p class="mt-1 text-[10px] text-slate-500">{{ item.category }} <span class="mx-1 text-slate-300">·</span>{{ item.reason }}</p>
             <p class="mt-1 text-[9px] text-slate-400">Updated {{ formatUpdatedAt(item.updatedAt) }}</p>
           </div>
-          <button type="button" :disabled="loading || Boolean(pendingIds[item.id])" class="inline-flex items-center justify-center gap-1.5 self-start rounded-md border px-3 py-2 text-[10px] font-semibold sm:self-auto disabled:opacity-50" :class="item.status === '86' ? 'border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'border-rose-200 text-rose-700 hover:bg-rose-50'" @click="toggleAvailability(item)">
-            <Undo2 :size="13" />{{ pendingIds[item.id] ? 'Updating…' : (item.status === '86' ? 'Mark available' : 'Mark unavailable') }}
+          <button type="button" :disabled="loading || Boolean(pendingIds[item.id])" class="inline-flex items-center justify-center gap-1.5 self-start rounded-md border px-3 py-2 text-[10px] font-semibold sm:self-auto disabled:opacity-50" :class="item.status === 'Sold Out' ? 'border-emerald-200 text-emerald-800 hover:bg-emerald-50' : 'border-rose-200 text-rose-700 hover:bg-rose-50'" @click="toggleAvailability(item)">
+            <Undo2 :size="13" />{{ pendingIds[item.id] ? 'Updating…' : (item.status === 'Sold Out' ? 'Mark available' : 'Mark unavailable') }}
           </button>
         </article>
         <p v-if="!loading && !apiError && filteredItems.length === 0" class="px-5 py-12 text-center text-xs text-slate-500">No items match this filter.</p>

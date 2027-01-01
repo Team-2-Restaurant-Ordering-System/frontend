@@ -88,9 +88,9 @@ onMounted(async () => {
   <KitchenRoleLayout active-page="profile" page-title="My Profile">
     <section class="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
       <div>
-        <p class="text-[10px] font-bold uppercase tracking-[0.14em] text-emerald-700">Kitchen Account</p>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">My Profile</h1>
-        <p class="mt-1 text-xs text-slate-500">Manage the contact and station details for your kitchen account.</p>
+        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D4D3E]">Kitchen Account</p>
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">My Profile</h1>
+        <p class="mt-1 text-sm text-[#5A6B62]">Manage the contact and station details for your kitchen account.</p>
       </div>
       <RouterLink to="/kitchen/settings" class="inline-flex items-center gap-2 self-start rounded-lg border border-slate-200 bg-white px-3.5 py-2.5 text-xs font-semibold text-slate-700 no-underline hover:bg-slate-50 sm:self-auto">
         Kitchen settings

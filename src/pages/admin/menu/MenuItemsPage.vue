@@ -16,9 +16,10 @@ const categoryFilter = computed({
 
 <template>
   <AdminLayout section="Menu Management" title="Menu Items">
-    <section class="mb-6">
-      <h1 class="text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Menu Items</h1>
-      <p class="mt-1 text-xs text-slate-500">Add, edit or remove dishes and mark items as sold out.</p>
+    <section class="mb-5">
+      <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D4D3E]">Menu Management</p>
+      <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">Menu Items</h1>
+      <p class="mt-1 text-sm text-[#5A6B62]">Add, edit or remove dishes and mark items as sold out.</p>
     </section>
     <ItemsPanel v-model:category-filter="categoryFilter" />
   </AdminLayout>

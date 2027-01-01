@@ -306,7 +306,7 @@ function sessionTotal(session) {
           <span>·</span>
           <span class="font-semibold text-emerald-700">{{ tableStats.totalSeats }} Total Seats</span>
         </div>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">
           Restaurant Tables
         </h1>
       </div>

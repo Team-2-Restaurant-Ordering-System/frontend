@@ -1,17 +1,20 @@
 import QRCode from 'qrcode'
 
 export const SEEDED_QR_TABLES = [
-  { id: 1, table_number: 'T-01', name: 'Window Two-Top', zone: 'Main Dining', capacity: 2, qr_token: 'ROS-T01-MAIN', status: 'available' },
-  { id: 2, table_number: 'T-02', name: 'Main Dining Center', zone: 'Main Dining', capacity: 4, qr_token: 'ROS-T02-MAIN', status: 'available' },
-  { id: 3, table_number: 'T-03', name: 'Corner Booth', zone: 'Main Dining', capacity: 4, qr_token: 'ROS-T03-MAIN', status: 'available' },
-  { id: 4, table_number: 'T-04', name: 'Family Table', zone: 'Main Dining', capacity: 6, qr_token: 'ROS-T04-MAIN', status: 'available' },
-  { id: 5, table_number: 'T-05', name: 'Chef Counter View', zone: 'Main Dining', capacity: 4, qr_token: 'ROS-T05-MAIN', status: 'available' },
-  { id: 6, table_number: 'T-08', name: 'Group Celebration', zone: 'Main Dining', capacity: 8, qr_token: 'ROS-T08-MAIN', status: 'available' },
-  { id: 7, table_number: 'P-01', name: 'Garden Terrace 1', zone: 'Outdoor Patio', capacity: 2, qr_token: 'ROS-P01-PATIO', status: 'available' },
-  { id: 8, table_number: 'P-02', name: 'Garden Terrace 2', zone: 'Outdoor Patio', capacity: 4, qr_token: 'ROS-P02-PATIO', status: 'available' },
-  { id: 9, table_number: 'BAR-01', name: 'Espresso & Aperitif Bar', zone: 'Bar Lounge', capacity: 2, qr_token: 'ROS-B01-BAR', status: 'available' },
-  { id: 10, table_number: 'BAR-03', name: 'Window High-Top', zone: 'Bar Lounge', capacity: 2, qr_token: 'ROS-B03-BAR', status: 'available' },
+  { id: 1, table_number: 'T1', name: 'Window Table', zone: 'Main Dining Room', capacity: 2, qr_token: 'ROS-T1-MAIN', status: 'available' },
+  { id: 2, table_number: 'T2', name: 'Center Booth', zone: 'Main Dining Room', capacity: 4, qr_token: 'ROS-T2-MAIN', status: 'available' },
+  { id: 3, table_number: 'T3', name: 'Oak Four-Top', zone: 'Main Dining Room', capacity: 4, qr_token: 'ROS-T3-MAIN', status: 'available' },
 ]
+
+export function normalizeTableLabel(tableOrCode) {
+  const raw = typeof tableOrCode === 'string'
+    ? tableOrCode
+    : (tableOrCode?.table_number || tableOrCode?.code || '')
+  const trimmed = String(raw || '').trim().toUpperCase()
+  const match = trimmed.match(/^T-?0*([1-9]\d*)$/)
+  if (match) return `T${match[1]}`
+  return trimmed || 'TABLE'
+}
 
 export function defaultBaseOrigin() {
   if (typeof window === 'undefined') return 'http://localhost:5173'
@@ -28,10 +31,10 @@ export async function generateQrSvgMarkup(text, size = 200) {
   return QRCode.toString(String(text || ''), {
     type: 'svg',
     width: size,
-    margin: 2,
+    margin: 1,
     errorCorrectionLevel: 'M',
     color: {
-      dark: '#064E3B',
+      dark: '#111827',
       light: '#FFFFFF',
     },
   })
@@ -40,10 +43,10 @@ export async function generateQrSvgMarkup(text, size = 200) {
 export async function generateTableQrCardPngUrl(table, scanUrl) {
   const qrDataUrl = await QRCode.toDataURL(String(scanUrl), {
     width: 640,
-    margin: 2,
+    margin: 1,
     errorCorrectionLevel: 'H',
     color: {
-      dark: '#064E3B',
+      dark: '#111827',
       light: '#FFFFFF',
     },
   })
@@ -51,20 +54,20 @@ export async function generateTableQrCardPngUrl(table, scanUrl) {
   if (typeof document === 'undefined') return qrDataUrl
 
   const canvas = document.createElement('canvas')
-  canvas.width = 720
-  canvas.height = 920
+  canvas.width = 760
+  canvas.height = 900
   const ctx = canvas.getContext('2d')
   if (!ctx) return qrDataUrl
 
-  // Crisp sage-white card background matching the RestaurantOS dashboard
-  ctx.fillStyle = '#EAF3EC'
+  // Porcelain plaque surface inspired by tabletop QR stands
+  ctx.fillStyle = '#FFFFFF'
   ctx.fillRect(0, 0, canvas.width, canvas.height)
 
-  // Clean white QR stage
-  ctx.fillStyle = '#FFFFFF'
+  ctx.strokeStyle = '#E5E7EB'
+  ctx.lineWidth = 4
   ctx.beginPath()
-  ctx.roundRect(48, 48, 624, 624, 36)
-  ctx.fill()
+  ctx.roundRect(20, 20, 720, 860, 36)
+  ctx.stroke()
 
   const img = await new Promise((resolve, reject) => {
     const image = new Image()
@@ -72,40 +75,32 @@ export async function generateTableQrCardPngUrl(table, scanUrl) {
     image.onerror = reject
     image.src = qrDataUrl
   })
-  ctx.drawImage(img, 72, 72, 576, 576)
+  ctx.drawImage(img, 100, 72, 560, 560)
 
-  const tableNum = table?.table_number || table?.code || 'Table'
-  const tableName = table?.name || table?.zone || 'Dine-In Menu'
-  const token = table?.qr_token || table?.qrCode || ''
+  const tableNum = normalizeTableLabel(table)
 
-  ctx.fillStyle = '#0F172A'
+  ctx.fillStyle = '#111827'
   ctx.textAlign = 'center'
-  ctx.font = '700 44px system-ui, -apple-system, sans-serif'
-  ctx.fillText(`TABLE ${tableNum}`, 360, 748)
+  ctx.font = '800 58px Georgia, "Times New Roman", serif'
+  ctx.fillText(`TABLE ${tableNum}`, 380, 718)
 
-  ctx.fillStyle = '#475569'
-  ctx.font = '500 24px system-ui, -apple-system, sans-serif'
-  ctx.fillText(tableName, 360, 792)
+  ctx.fillStyle = '#1D4D3E'
+  ctx.font = '700 32px Georgia, "Times New Roman", serif'
+  ctx.fillText('SCAN TO ORDER', 380, 782)
 
-  ctx.fillStyle = '#64748B'
-  ctx.font = '600 20px ui-monospace, SFMono-Regular, monospace'
-  ctx.fillText(token, 360, 836)
-
-  ctx.fillStyle = '#065F46'
-  ctx.font = '600 18px system-ui, -apple-system, sans-serif'
-  ctx.fillText('Scan with phone camera to view menu & order', 360, 878)
+  ctx.fillStyle = '#6B7280'
+  ctx.font = '500 18px ui-monospace, SFMono-Regular, monospace'
+  ctx.fillText(table?.qr_token || table?.qrCode || '', 380, 838)
 
   return canvas.toDataURL('image/png')
 }
 
 export async function downloadTableQrPng(table, scanUrl) {
-  const url = await generateTableQrCardPngUrl(table, scanUrl)
+  const pngUrl = await generateTableQrCardPngUrl(table, scanUrl)
   const link = document.createElement('a')
-  const slug = String(table?.table_number || table?.code || table?.qr_token || 'table')
-    .toLowerCase()
-    .replace(/[^a-z0-9-]+/g, '-')
-  link.href = url
-  link.download = `qr-${slug}.png`
+  const code = normalizeTableLabel(table).replace(/[^a-zA-Z0-9_-]/g, '') || 'table'
+  link.href = pngUrl
+  link.download = `table-qr-${code}.png`
   document.body.appendChild(link)
   link.click()
   document.body.removeChild(link)

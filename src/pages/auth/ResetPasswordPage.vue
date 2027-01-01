@@ -44,8 +44,8 @@ async function submit() {
   >
     <form class="space-y-4" @submit.prevent="submit">
       <div class="text-center">
-        <h1 class="text-xl font-bold text-slate-900">Reset Password</h1>
-        <p class="mt-1 text-xs text-slate-500">Enter your work email and we'll send you a reset link.</p>
+        <h1 class="font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E]">Reset Password</h1>
+        <p class="mt-1 text-sm text-[#5A6B62]">Enter your work email and we'll send you a reset link.</p>
       </div>
       <p v-if="error" role="alert" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{{ error }}</p>
       <p v-if="done" role="status" class="rounded-xl bg-emerald-50 px-3 py-2 text-xs text-emerald-800">Your password was updated.</p>

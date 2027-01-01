@@ -122,14 +122,14 @@ async function submitOrder() {
 
 <template>
   <AdminLayout>
-    <div class="mx-auto max-w-5xl">
+    <div>
       <header class="mb-8">
         <RouterLink to="/admin/orders" class="mb-5 inline-flex items-center gap-2 text-sm font-medium text-slate-500 hover:text-emerald-800">
           <ArrowLeft :size="16" /> Back to orders
         </RouterLink>
-        <p class="text-xs font-bold uppercase tracking-[0.18em] text-emerald-700">Order management</p>
-        <h1 class="mt-1 text-3xl font-bold tracking-tight text-slate-900">Create order</h1>
-        <p class="mt-2 text-sm text-slate-500">Select an active table session and add menu items.</p>
+        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D4D3E]">Order management</p>
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">Create order</h1>
+        <p class="mt-1 text-sm text-[#5A6B62]">Select an active table session and add menu items.</p>
       </header>
 
       <form class="grid gap-6 lg:grid-cols-[1fr_360px]" @submit.prevent="submitOrder">

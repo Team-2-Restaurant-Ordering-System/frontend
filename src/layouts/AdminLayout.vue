@@ -74,8 +74,9 @@ const managementLinks = [
 
 const accountLinks = [
   { label: 'Notifications', icon: Bell, to: '/admin/staff?tab=notifications', permissions: ['manage_users'] },
-  { label: 'My Profile', icon: CircleUser, to: '/admin/staff?tab=profile', permissions: ['manage_users'] },
-  { label: 'Settings', icon: Settings, to: '/admin/settings', permissions: ['view_dashboard'] }
+  { label: 'My Profile', icon: CircleUser, to: '/admin/profile' },
+  { label: 'Settings', icon: Settings, to: '/admin/settings', permissions: ['view_dashboard'] },
+  { label: 'Logout', icon: LogOut, danger: true }
 ]
 
 const visibleOperationLinks = computed(() =>
@@ -181,14 +182,14 @@ function isActive(item) {
 
     <!-- Sidebar Navigation -->
     <aside
-      class="fixed bottom-0 left-0 top-16 z-40 w-64 border-r border-[#DFD7C1] bg-[#FAF7EE] transition-transform duration-200 ease-in-out lg:translate-x-0"
+      class="fixed bottom-0 left-0 top-16 z-40 w-[236px] border-r border-[#DFD7C1] bg-[#FAF7EE] transition-transform duration-200 ease-in-out lg:translate-x-0"
       :class="sidebarOpen ? 'translate-x-0' : '-translate-x-full'"
     >
-      <div class="flex h-full flex-col justify-between overflow-y-auto p-4">
-        <nav class="space-y-6" aria-label="Admin Navigation">
+      <div class="scrollbar-none flex h-full flex-col justify-between overflow-y-auto px-3 py-3.5">
+        <nav class="space-y-4" aria-label="Admin Navigation">
           <!-- Operations Group -->
           <div v-if="visibleOperationLinks.length">
-            <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <p class="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Operations
             </p>
             <div class="space-y-1">
@@ -196,19 +197,19 @@ function isActive(item) {
                 <div v-if="item.children">
                   <button
                     type="button"
-                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                    class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                     @click="billingOpen = !billingOpen"
                   >
-                    <component :is="item.icon" :size="18" />
-                    <span class="flex-1 text-left">{{ item.label }}</span>
-                    <ChevronDown :size="14" class="text-slate-400 transition" :class="billingOpen ? 'rotate-180' : ''" />
+                    <component :is="item.icon" :size="20" class="shrink-0" />
+                    <span class="flex-1 truncate text-left">{{ item.label }}</span>
+                    <ChevronDown :size="14" class="shrink-0 text-slate-400 transition" :class="billingOpen ? 'rotate-180' : ''" />
                   </button>
                   <div v-if="billingOpen" class="mt-1 space-y-1 pl-9">
                     <router-link
                       v-for="child in item.children"
                       :key="child.label"
                       :to="child.to"
-                      class="block rounded-lg px-3 py-1.5 text-sm transition"
+                      class="block truncate rounded-lg px-2.5 py-1.5 text-[13px] transition"
                       :class="
                         isActive(child)
                           ? 'bg-emerald-800 font-semibold text-white'
@@ -224,7 +225,7 @@ function isActive(item) {
                 <router-link
                   v-else-if="item.to"
                   :to="item.to"
-                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+                  class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
                   :class="
                     isActive(item)
                       ? 'bg-emerald-800 text-white shadow-sm'
@@ -232,17 +233,27 @@ function isActive(item) {
                   "
                   @click="sidebarOpen = false"
                 >
-                  <component :is="item.icon" :size="18" />
-                  <span>{{ item.label }}</span>
+                  <component
+                    :is="item.icon"
+                    :size="20"
+                    class="shrink-0"
+                    :class="isActive(item) ? 'text-[#F2C94C]' : ''"
+                  />
+                  <span class="truncate">{{ item.label }}</span>
                 </router-link>
 
                 <button
                   v-else
                   type="button"
-                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
-                  <component :is="item.icon" :size="18" />
-                  <span>{{ item.label }}</span>
+                  <component
+                    :is="item.icon"
+                    :size="20"
+                    class="shrink-0"
+                    :class="isActive(item) ? 'text-[#F2C94C]' : ''"
+                  />
+                  <span class="truncate">{{ item.label }}</span>
                 </button>
               </template>
             </div>
@@ -250,7 +261,7 @@ function isActive(item) {
 
           <!-- Management Group -->
           <div v-if="visibleManagementLinks.length">
-            <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+            <p class="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Management
             </p>
             <div class="space-y-1">
@@ -258,19 +269,19 @@ function isActive(item) {
                 <div v-if="item.children">
                   <button
                     type="button"
-                    class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                    class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                     @click="menuOpen = !menuOpen"
                   >
-                    <component :is="item.icon" :size="18" />
-                    <span class="flex-1 text-left">{{ item.label }}</span>
-                    <ChevronDown :size="14" class="text-slate-400 transition" :class="menuOpen ? 'rotate-180' : ''" />
+                    <component :is="item.icon" :size="20" class="shrink-0" />
+                    <span class="flex-1 truncate text-left">{{ item.label }}</span>
+                    <ChevronDown :size="14" class="shrink-0 text-slate-400 transition" :class="menuOpen ? 'rotate-180' : ''" />
                   </button>
                   <div v-if="menuOpen" class="mt-1 space-y-1 pl-9">
                     <router-link
                       v-for="child in item.children"
                       :key="child.label"
                       :to="child.to"
-                      class="block rounded-lg px-3 py-1.5 text-sm transition"
+                      class="block truncate rounded-lg px-2.5 py-1.5 text-[13px] transition"
                       :class="
                         isActive(child)
                           ? 'bg-emerald-800 font-semibold text-white'
@@ -286,7 +297,7 @@ function isActive(item) {
                 <router-link
                   v-else-if="item.to"
                   :to="item.to"
-                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+                  class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
                   :class="
                     isActive(item)
                       ? 'bg-emerald-800 text-white shadow-sm'
@@ -294,25 +305,35 @@ function isActive(item) {
                   "
                   @click="sidebarOpen = false"
                 >
-                  <component :is="item.icon" :size="18" />
-                  <span class="flex-1 text-left">{{ item.label }}</span>
+                  <component
+                    :is="item.icon"
+                    :size="20"
+                    class="shrink-0"
+                    :class="isActive(item) ? 'text-[#F2C94C]' : ''"
+                  />
+                  <span class="flex-1 truncate text-left">{{ item.label }}</span>
                 </router-link>
 
                 <button
                   v-else
                   type="button"
-                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
+                  class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium text-slate-600 transition hover:bg-slate-100 hover:text-slate-900"
                 >
-                  <component :is="item.icon" :size="18" />
-                  <span class="flex-1 text-left">{{ item.label }}</span>
+                  <component
+                    :is="item.icon"
+                    :size="20"
+                    class="shrink-0"
+                    :class="isActive(item) ? 'text-[#F2C94C]' : ''"
+                  />
+                  <span class="flex-1 truncate text-left">{{ item.label }}</span>
                 </button>
               </template>
             </div>
           </div>
 
           <!-- Account Group -->
-          <div>
-            <p class="mb-2 px-3 text-[11px] font-bold uppercase tracking-wider text-slate-400">
+          <div v-if="visibleAccountLinks.length">
+            <p class="mb-2 px-3 text-[10px] font-bold uppercase tracking-wider text-slate-400">
               Account
             </p>
             <div class="space-y-1">
@@ -320,7 +341,7 @@ function isActive(item) {
                 <router-link
                   v-if="item.to"
                   :to="item.to"
-                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
+                  class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600/40"
                   :class="
                     isActive(item)
                       ? 'bg-emerald-800 text-white shadow-sm'
@@ -328,51 +349,51 @@ function isActive(item) {
                   "
                   @click="sidebarOpen = false"
                 >
-                  <component :is="item.icon" :size="18" />
-                  <span class="flex-1 text-left">{{ item.label }}</span>
+                  <component
+                    :is="item.icon"
+                    :size="20"
+                    class="shrink-0"
+                    :class="isActive(item) ? 'text-[#F2C94C]' : ''"
+                  />
+                  <span class="flex-1 truncate text-left">{{ item.label }}</span>
                 </router-link>
 
                 <button
                   v-else
                   type="button"
-                  class="flex w-full items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
+                  class="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-[13px] font-medium transition focus:outline-none focus-visible:ring-2 focus-visible:ring-rose-500/40"
                   :class="item.danger ? 'text-rose-600 hover:bg-rose-50' : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'"
                   @click="item.label === 'Logout' ? handleLogout() : null"
                 >
-                  <component :is="item.icon" :size="18" />
-                  <span class="flex-1 text-left">{{ item.label }}</span>
+                  <component
+                    :is="item.icon"
+                    :size="20"
+                    class="shrink-0"
+                    :class="isActive(item) ? 'text-[#F2C94C]' : ''"
+                  />
+                  <span class="flex-1 truncate text-left">{{ item.label }}</span>
                 </button>
               </template>
             </div>
           </div>
         </nav>
 
-        <!-- Sidebar Footer Status & Logout -->
-        <div class="mt-4 space-y-2.5 rounded-xl border border-[#DFD7C1] bg-[#EFEAD8]/70 p-3 text-xs">
-          <div>
-            <div class="flex items-center justify-between text-[#4E5D55]">
-              <span>POS Sync</span>
-              <span class="inline-flex items-center gap-1 font-semibold text-[#1D4D3E]">
-                <span class="size-1.5 rounded-full bg-[#1D4D3E]"></span> Connected
-              </span>
-            </div>
-            <p class="mt-0.5 text-[11px] text-[#6B7A72]">8/8 Terminals Online</p>
+        <!-- Sidebar Footer Sync Indicator -->
+        <div class="mt-4 rounded-xl border border-[#DFD7C1] bg-[#EFEAD8]/70 p-3 text-xs">
+          <div class="flex items-center justify-between text-[#4E5D55]">
+            <span>POS Sync</span>
+            <span class="inline-flex items-center gap-1 font-semibold text-[#1D4D3E]">
+              <span class="size-1.5 rounded-full bg-[#1D4D3E]"></span> Connected
+            </span>
           </div>
-          <button
-            type="button"
-            class="btn-3d-danger-soft w-full"
-            @click="handleLogout"
-          >
-            <LogOut :size="14" />
-            <span>Logout</span>
-          </button>
+          <p class="mt-0.5 text-[11px] text-[#6B7A72]">8/8 Terminals Online</p>
         </div>
       </div>
     </aside>
 
     <!-- Main Content Body -->
-    <main class="min-h-screen pt-16 lg:pl-64">
-      <div class="mx-auto max-w-7xl p-4 sm:p-6 lg:p-8">
+    <main class="min-h-screen pt-16 lg:pl-[236px]">
+      <div class="w-full max-w-[1680px] px-3 py-2.5 sm:px-4 sm:py-3">
         <slot />
       </div>
     </main>

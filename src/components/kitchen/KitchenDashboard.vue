@@ -110,11 +110,11 @@ const totalStationTickets = computed(() => stations.value.reduce((total, station
 
 <template>
   <KitchenRoleLayout active-page="dashboard" page-title="Kitchen Dashboard">
-    <section class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
+    <section class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Kitchen Operations</p>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Kitchen Dashboard</h1>
-        <p class="mt-1 text-sm text-slate-500">Monitor tickets, station activity, and today’s service at a glance.</p>
+        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D4D3E]">Kitchen Operations</p>
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">Kitchen Dashboard</h1>
+        <p class="mt-1 text-sm text-[#5A6B62]">Monitor tickets, station activity, and today’s service at a glance.</p>
       </div>
       <div class="flex flex-wrap items-center gap-2">
         <button
@@ -139,49 +139,49 @@ const totalStationTickets = computed(() => stations.value.reduce((total, station
       Loading kitchen orders…
     </p>
 
-    <section class="mb-6 grid grid-cols-2 gap-4 lg:grid-cols-4" aria-label="Kitchen service summary">
-      <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+    <section class="mb-4 grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Kitchen service summary">
+      <article class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
         <div class="flex items-center justify-between">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Active Tickets</p>
           <span class="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700"><CookingPot :size="16" /></span>
         </div>
-        <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">{{ activeOrders.length }}</p>
+        <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ activeOrders.length }}</p>
         <p class="mt-1 text-xs text-slate-500">Across {{ stations.length }} kitchen stations</p>
       </article>
 
-      <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <article class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
         <div class="flex items-center justify-between">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Average Prep</p>
           <span class="grid size-8 place-items-center rounded-lg bg-amber-50 text-amber-700"><Clock3 :size="16" /></span>
         </div>
-        <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">{{ averagePrep }} <span class="text-base font-semibold text-slate-500">min</span></p>
+        <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ averagePrep }} <span class="text-base font-semibold text-slate-500">min</span></p>
         <p class="mt-1 inline-flex items-center gap-1 text-xs font-medium" :class="Number(averagePrep) <= 15 ? 'text-emerald-700' : 'text-rose-600'">
           <Check :size="13" /> {{ Number(averagePrep) <= 15 ? 'Within 15-minute target' : 'Above 15-minute target' }}
         </p>
       </article>
 
-      <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <article class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
         <div class="flex items-center justify-between">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Delayed Tickets</p>
           <span class="grid size-8 place-items-center rounded-lg bg-rose-50 text-rose-600"><CircleAlert :size="16" /></span>
         </div>
-        <p class="mt-2.5 text-3xl font-bold tracking-tight text-rose-600">{{ delayedTickets.length }}</p>
+        <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-rose-600 sm:text-3xl">{{ delayedTickets.length }}</p>
         <p v-if="delayedTickets.length" class="mt-1 text-xs font-medium text-rose-600">Ticket #{{ delayedTickets[0].id }} needs attention</p>
         <p v-else class="mt-1 text-xs font-medium text-emerald-700">No delayed tickets</p>
       </article>
 
-      <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
+      <article class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
         <div class="flex items-center justify-between">
           <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Completed Today</p>
           <span class="grid size-8 place-items-center rounded-lg bg-sky-50 text-sky-700"><CheckCircle2 :size="16" /></span>
         </div>
-        <p class="mt-2.5 text-3xl font-bold tracking-tight text-slate-900">{{ completedOrders.length }}</p>
+        <p class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ completedOrders.length }}</p>
         <p class="mt-1 text-xs text-slate-500">Completed orders loaded</p>
       </article>
     </section>
 
-    <section class="mb-6 rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-      <div class="mb-4 flex items-center justify-between">
+    <section class="mb-4 rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm">
+      <div class="mb-3 flex items-center justify-between">
         <div>
           <h2 class="text-base font-bold text-slate-900">Station Overview</h2>
           <p class="mt-0.5 text-xs text-slate-500">Ticket load by kitchen station</p>

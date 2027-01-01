@@ -98,9 +98,9 @@ const statusClass = (status) => ({
   <WaiterLayout section="Operations" title="Orders">
     <div class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Waiter Operations</p>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900">Orders</h1>
-        <p class="mt-1 text-sm text-slate-500">Click any order to view customer details, ordered items, notes, and status.</p>
+        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D4D3E]">Waiter Operations</p>
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">Orders</h1>
+        <p class="mt-1 text-sm text-[#5A6B62]">Click any order to view customer details, ordered items, notes, and status.</p>
       </div>
       <button
         type="button"

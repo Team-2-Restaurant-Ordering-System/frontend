@@ -17,7 +17,6 @@ const defaults = {
   station: stations[0],
   prepTargetMinutes: 15,
   delayedAlertMinutes: 20,
-  soundAlerts: true,
   autoAcceptTickets: false,
   autoPrintTickets: true,
   showCompletedItems: true,
@@ -45,7 +44,6 @@ function loadSettings() {
       station: stations.includes(stored.station) ? stored.station : defaults.station,
       prepTargetMinutes: Number.isInteger(stored.prepTargetMinutes) ? stored.prepTargetMinutes : defaults.prepTargetMinutes,
       delayedAlertMinutes: Number.isInteger(stored.delayedAlertMinutes) ? stored.delayedAlertMinutes : defaults.delayedAlertMinutes,
-      soundAlerts: typeof stored.soundAlerts === 'boolean' ? stored.soundAlerts : defaults.soundAlerts,
       autoAcceptTickets: typeof stored.autoAcceptTickets === 'boolean' ? stored.autoAcceptTickets : defaults.autoAcceptTickets,
       autoPrintTickets: typeof stored.autoPrintTickets === 'boolean' ? stored.autoPrintTickets : defaults.autoPrintTickets,
       showCompletedItems: typeof stored.showCompletedItems === 'boolean' ? stored.showCompletedItems : defaults.showCompletedItems,
@@ -107,9 +105,9 @@ onUnmounted(() => {
   <KitchenRoleLayout active-page="settings" page-title="Settings">
     <section class="mb-6 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
       <div>
-        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-emerald-700">Kitchen Operations</p>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Kitchen Settings</h1>
-        <p class="mt-1 text-sm text-slate-500">Configure your station, ticket timing, and kitchen display preferences.</p>
+        <p class="text-[11px] font-bold uppercase tracking-[0.14em] text-[#1D4D3E]">Kitchen Operations</p>
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">Kitchen Settings</h1>
+        <p class="mt-1 text-sm text-[#5A6B62]">Configure your station, ticket timing, and kitchen display preferences.</p>
       </div>
       <div class="flex flex-wrap gap-2">
         <button type="button" class="btn-3d-secondary inline-flex items-center gap-2 rounded-xl px-4 py-2.5 text-xs font-semibold text-slate-700" @click="resetSettings">
@@ -204,14 +202,7 @@ onUnmounted(() => {
         </header>
 
         <div class="divide-y divide-slate-100">
-          <label class="flex cursor-pointer items-center justify-between gap-4 py-3">
-            <span>
-              <strong class="block text-xs font-semibold text-slate-800">Sound alerts</strong>
-              <small class="mt-0.5 block text-xs text-slate-500">Play an alert when a new ticket arrives.</small>
-            </span>
-            <input v-model="settings.soundAlerts" type="checkbox" class="switch-input" />
-          </label>
-          <label class="flex cursor-pointer items-center justify-between gap-4 py-3">
+          <label class="flex cursor-pointer items-center justify-between gap-4 pb-3">
             <span>
               <strong class="block text-xs font-semibold text-slate-800">Automatically accept tickets</strong>
               <small class="mt-0.5 block text-xs text-slate-500">Start preparing new tickets as soon as they arrive.</small>

@@ -9,6 +9,17 @@ export const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 10
 export const formatTime = (iso) =>
   new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
 
+export function formatDuration(totalMinutes) {
+  const mins = Math.max(0, Math.round(Number(totalMinutes) || 0));
+  if (mins < 60) return `${mins}m`;
+  const hours = Math.floor(mins / 60);
+  const remMins = mins % 60;
+  if (hours < 24) return remMins ? `${hours}h ${remMins}m` : `${hours}h`;
+  const days = Math.floor(hours / 24);
+  const remHours = hours % 24;
+  return remHours ? `${days}d ${remHours}h` : `${days}d`;
+}
+
 export const formatDateTime = (iso) =>
   new Date(iso).toLocaleString('en-GB', {
     day: '2-digit',

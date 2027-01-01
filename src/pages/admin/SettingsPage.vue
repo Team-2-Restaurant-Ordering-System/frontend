@@ -60,7 +60,7 @@ function saveSettings() {
           <span>·</span>
           <span class="font-semibold text-emerald-700">System Preferences</span>
         </div>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">
           Settings
         </h1>
       </div>
@@ -202,7 +202,7 @@ function saveSettings() {
                 <Bell :size="12" class="text-amber-600" />
                 Low-stock notifications
               </p>
-              <p class="mt-0.5 text-[11px] text-slate-500">Notify floor managers when menu items are marked 86'd.</p>
+              <p class="mt-0.5 text-[11px] text-slate-500">Notify floor managers when menu items are marked out of stock.</p>
             </div>
           </label>
         </div>

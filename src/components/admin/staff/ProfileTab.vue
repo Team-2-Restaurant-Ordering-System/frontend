@@ -68,33 +68,33 @@ function submitPassword() {
 <template>
   <div class="space-y-6">
     <!-- Hero Profile Card -->
-    <section class="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xs">
-      <div class="h-24 bg-gradient-to-r from-emerald-950 via-emerald-800 to-teal-700"></div>
+    <section class="overflow-hidden rounded-[24px] border border-[#DFD7C1] bg-white shadow-sm">
+      <div class="h-20 bg-gradient-to-r from-[#123127] via-[#1D4D3E] to-[#245c4b]"></div>
       <div class="px-6 pb-6">
-        <div class="-mt-10 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
-          <div class="flex items-end gap-4">
-            <div class="grid size-20 shrink-0 place-items-center rounded-2xl border-4 border-white bg-gradient-to-tr from-emerald-700 to-teal-500 text-2xl font-bold text-white shadow-md">
+        <div class="flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+          <div class="flex items-start gap-4">
+            <div class="-mt-9 relative z-10 grid size-20 shrink-0 place-items-center rounded-2xl border-4 border-white bg-[#1D4D3E] font-display text-2xl font-extrabold text-[#F2C94C] shadow-md">
               {{ initials }}
             </div>
-            <div class="pb-1">
+            <div class="pt-3">
               <div class="flex flex-wrap items-center gap-2">
-                <h2 class="text-xl font-bold text-slate-900">{{ profile.name || 'Account' }}</h2>
-                <span class="inline-flex items-center gap-1 rounded-full border border-emerald-200 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-800">
+                <h2 class="font-display text-xl font-extrabold text-[#1D4D3E]">{{ profile.name || 'Account' }}</h2>
+                <span class="inline-flex items-center gap-1 rounded-full border border-[#DFD7C1] bg-[#F2C94C]/35 px-2.5 py-0.5 text-[11px] font-bold text-[#1D4D3E]">
                   <BadgeCheck :size="13" />
                   {{ displayRole }}
                 </span>
               </div>
-              <p class="mt-0.5 text-xs text-slate-500">{{ profile.title || displayRole }} · {{ profile.email }}</p>
+              <p class="mt-0.5 text-xs text-[#5A6B62]">{{ profile.title || displayRole }} · {{ profile.email }}</p>
             </div>
           </div>
 
           <div class="flex flex-wrap gap-2 text-xs">
-            <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
-              <MonitorCheck :size="13" class="text-emerald-600" />
+            <span class="inline-flex items-center gap-1.5 rounded-xl border border-[#DFD7C1] bg-[#FAF7EE] px-3 py-1.5 font-semibold text-[#1D4D3E]">
+              <MonitorCheck :size="13" class="text-[#1D4D3E]" />
               {{ profile.status === 'active' ? 'Active Account' : (profile.status || 'Active') }}
             </span>
-            <span class="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 font-medium text-slate-700">
-              <CalendarDays :size="13" class="text-slate-400" />
+            <span class="inline-flex items-center gap-1.5 rounded-xl border border-[#DFD7C1] bg-[#FAF7EE] px-3 py-1.5 font-semibold text-[#1D4D3E]">
+              <CalendarDays :size="13" class="text-[#5A6B62]" />
               Live API Profile
             </span>
           </div>
@@ -109,7 +109,7 @@ function submitPassword() {
         <form class="rounded-xl border border-slate-200 bg-white p-5 shadow-2xs sm:p-6" @submit.prevent="emit('save')">
           <div class="mb-5 border-b border-slate-100 pb-4">
             <h3 class="text-base font-bold text-slate-900">Personal &amp; Contact Information</h3>
-            <p class="mt-0.5 text-xs text-slate-500">Keep your floor manager details and contact channels current.</p>
+            <p class="mt-0.5 text-xs text-slate-500">Keep your staff profile and contact details up to date.</p>
           </div>
 
           <div class="grid gap-4 sm:grid-cols-2">
@@ -184,7 +184,7 @@ function submitPassword() {
                 <KeyRound :size="16" class="text-emerald-700" />
                 Update Password
               </h3>
-              <p class="mt-0.5 text-xs text-slate-500">Use a strong password for your administrator account.</p>
+              <p class="mt-0.5 text-xs text-slate-500">Use a strong password for your {{ displayRole.toLowerCase() }} account.</p>
             </div>
             <span v-if="passwordSaved" class="rounded-full bg-emerald-50 px-2.5 py-1 text-[11px] font-semibold text-emerald-700">
               Password updated
@@ -244,7 +244,7 @@ function submitPassword() {
           </div>
           <h3 class="text-sm font-bold text-slate-900">Account Security</h3>
           <p class="mt-1 text-xs leading-relaxed text-slate-500">
-            Your administrator role has full access to floor operations, billing, and team settings.
+            Your {{ displayRole.toLowerCase() }} role determines which floor, kitchen, billing, and management workspaces you can access.
           </p>
 
           <div class="mt-4 space-y-3 border-t border-slate-100 pt-4 text-xs">

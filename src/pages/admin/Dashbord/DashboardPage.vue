@@ -6,6 +6,7 @@ import Neworder from "./Neworder.vue";
 import AdminLayout from "../../../layouts/AdminLayout.vue";
 import { fetchAdminDashboard } from "../../../services/dashboard.js";
 import { fetchOrders, updateOrderStatus } from "../../../services/order.js";
+import { formatDuration } from "../../../utils/format.js";
 import {
   computeElapsedMinutes,
   extractOrdersList,
@@ -105,7 +106,7 @@ function mapOrderRow(row) {
     table: resolveOrderTableLabel(row),
     party: guestCount ? `${guestCount} guest${guestCount === 1 ? "" : "s"}` : (row.order_type || "Order"),
     items: itemsText,
-    elapsed: `${minutes}m`,
+    elapsed: formatDuration(minutes),
     minutes,
     apiStatus,
     status,
@@ -313,14 +314,14 @@ function statusDotClass(status) {
 <template>
   <AdminLayout>
     <!-- Page Title & Actions Header -->
-    <section class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+    <section class="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
       <div>
         <div class="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-slate-500">
           <span>Operations</span>
           <span>·</span>
           <span class="font-semibold text-emerald-700">{{ serviceLabel }}</span>
         </div>
-        <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">
+        <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">
           Operations Overview
         </h1>
       </div>
@@ -351,60 +352,60 @@ function statusDotClass(status) {
     </div>
 
     <!-- KPI Statistic Cards -->
-    <section class="mb-6 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-label="Shift Statistics">
-      <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+    <section class="mb-4 grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Shift Statistics">
+      <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
         <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
           <span>{{ isCustomDateSelected ? 'Filtered Orders' : "Today's Orders" }}</span>
           <div class="grid size-8 place-items-center rounded-lg bg-slate-50 text-slate-600">
             <ReceiptText :size="16" />
           </div>
         </div>
-        <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900">{{ totalOrdersCount }}</div>
-        <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+        <div class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ totalOrdersCount }}</div>
+        <div class="mt-1.5 flex items-center justify-between text-xs text-slate-500">
           <span>{{ pipelineStats.activeTotal }} in pipeline</span>
           <span>{{ kpis.total_menu_items }} menu items</span>
         </div>
       </div>
 
-      <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+      <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
         <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
           <span>Active Tables</span>
           <div class="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
             <Armchair :size="16" />
           </div>
         </div>
-        <div class="mt-2 flex items-baseline gap-1 text-3xl font-bold tracking-tight text-slate-900">
+        <div class="mt-1.5 flex items-baseline gap-1 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">
           {{ kpis.occupied_tables }}<span class="text-base font-medium text-slate-400">/{{ kpis.total_tables }}</span>
         </div>
-        <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+        <div class="mt-1.5 flex items-center justify-between text-xs text-slate-500">
           <span>{{ tableOccupancyPercent }}% Occupancy</span>
           <span class="font-semibold text-slate-700">{{ kpis.seated_guests }} Guests</span>
         </div>
       </div>
 
-      <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+      <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
         <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
           <span>Available Tables</span>
           <div class="grid size-8 place-items-center rounded-lg bg-amber-50 text-amber-700">
             <UtensilsCrossed :size="16" />
           </div>
         </div>
-        <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900">{{ kpis.available_tables }}</div>
-        <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+        <div class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">{{ kpis.available_tables }}</div>
+        <div class="mt-1.5 flex items-center justify-between text-xs text-slate-500">
           <span>{{ kpis.active_sessions }} Open Sessions</span>
           <span class="font-semibold text-amber-700">{{ kpis.reserved_tables }} Reserved</span>
         </div>
       </div>
 
-      <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:shadow-md">
+      <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm transition hover:shadow-md">
         <div class="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-slate-500">
           <span>{{ isCustomDateSelected ? 'Date Revenue' : "Today's Revenue" }}</span>
           <div class="grid size-8 place-items-center rounded-lg bg-emerald-50 text-emerald-700">
             <BadgeDollarSign :size="16" />
           </div>
         </div>
-        <div class="mt-2 text-3xl font-bold tracking-tight text-slate-900">${{ totalRevenueAmount.toFixed(2) }}</div>
-        <div class="mt-2 flex items-center justify-between text-xs text-slate-500">
+        <div class="mt-1.5 text-2xl font-extrabold tracking-tight text-slate-900 sm:text-3xl">${{ totalRevenueAmount.toFixed(2) }}</div>
+        <div class="mt-1.5 flex items-center justify-between text-xs text-slate-500">
           <span>Avg ticket ${{ averageTicketAmount.toFixed(2) }}</span>
           <span class="font-semibold text-emerald-600">{{ kpis.active_staff }} Active Staff</span>
         </div>
@@ -412,10 +413,10 @@ function statusDotClass(status) {
     </section>
 
     <!-- Floor Occupancy & Order Pipeline -->
-    <section class="mb-6 grid grid-cols-1 gap-6 lg:grid-cols-12">
+    <section class="mb-4 grid grid-cols-1 gap-4 lg:grid-cols-12">
       <!-- Dining Zones -->
-      <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm lg:col-span-7">
-        <div class="mb-4 flex items-center justify-between">
+      <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm lg:col-span-7">
+        <div class="mb-3 flex items-center justify-between">
           <div>
             <h2 class="text-base font-bold text-slate-900">Dining Zones Occupancy</h2>
             <p class="text-xs text-slate-500">Real-time floor seating distribution</p>
@@ -425,7 +426,7 @@ function statusDotClass(status) {
           </span>
         </div>
 
-        <div v-if="diningZones.length" class="space-y-4">
+        <div v-if="diningZones.length" class="space-y-3">
           <div v-for="zone in diningZones" :key="zone.name" class="space-y-1.5">
             <div class="flex items-center justify-between text-xs">
               <div class="font-semibold text-slate-800">
@@ -453,7 +454,7 @@ function statusDotClass(status) {
           No dining zones configured yet.
         </p>
 
-        <div class="mt-5 flex items-center justify-between border-t border-slate-100 pt-3 text-xs text-slate-500">
+        <div class="mt-3.5 flex items-center justify-between border-t border-slate-100 pt-2.5 text-xs text-slate-500">
           <span class="inline-flex items-center gap-1.5">
             <span class="size-2 rounded-full bg-emerald-500"></span>
             {{ kpis.active_sessions }} active dining session(s)
@@ -465,8 +466,8 @@ function statusDotClass(status) {
       </div>
 
       <!-- Order Pipeline -->
-      <div class="rounded-xl border border-slate-200/80 bg-white p-5 shadow-sm lg:col-span-5">
-        <div class="mb-4 flex items-center justify-between">
+      <div class="rounded-xl border border-slate-200/80 bg-white p-4 shadow-sm lg:col-span-5">
+        <div class="mb-3 flex items-center justify-between">
           <div>
             <h2 class="text-base font-bold text-slate-900">Kitchen & Bar Pipeline</h2>
             <p class="text-xs text-slate-500">Station progress overview</p>

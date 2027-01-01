@@ -10,17 +10,12 @@ import {
   ChefHat,
   ChevronRight,
   Compass,
-  Copy,
-  Download,
-  ExternalLink,
   Heart,
   Home,
   LayoutGrid,
   MapPin,
   Minus,
-  Pencil,
   Plus,
-  QrCode,
   Search,
   ShieldCheck,
   ShoppingBag,
@@ -46,11 +41,9 @@ import {
   resolveCategoryThumb,
   resolveDishImage,
 } from '../../utils/menuMedia.js'
-import QrCodeMatrix from '../../components/QrCodeMatrix.vue'
 import {
   SEEDED_QR_TABLES,
-  buildTableScanUrl,
-  downloadTableQrPng,
+  normalizeTableLabel,
 } from '../../utils/qrCode.js'
 
 const LAST_ORDER_KEY = 'ros.qr.lastOrder'
@@ -65,7 +58,6 @@ const categories = ref([])
 const menuItems = ref([])
 const tables = ref([])
 const activeTable = ref(null)
-const manualQrInput = ref('')
 const loadingMenu = ref(true)
 const menuError = ref('')
 const qrError = ref('')
@@ -89,7 +81,6 @@ const showFullDescription = ref(false)
 const extraQuantities = reactive({})
 const dishNote = ref('')
 const cartOpen = ref(false)
-const qrModalOpen = ref(false)
 const menuGridEl = ref(null)
 
 // Cart & order submission state
@@ -218,16 +209,9 @@ const activeFilterCount = computed(() => {
   return count
 })
 
-const currentQrUrl = computed(() => {
-  const token = activeTable.value?.qr_token || 'ROS-T01-MAIN'
-  return buildTableScanUrl(token)
-})
-
-async function downloadCurrentTableQr() {
-  if (!activeTable.value) return
-  await downloadTableQrPng(activeTable.value, currentQrUrl.value)
-  showToast(`Downloaded QR PNG for ${activeTable.value.table_number}`)
-}
+const activeTableLabel = computed(() =>
+  activeTable.value ? normalizeTableLabel(activeTable.value) : ''
+)
 
 function onImageError(event, fallbackUrl) {
   if (event?.target && fallbackUrl && event.target.src !== fallbackUrl) {
@@ -353,13 +337,13 @@ function isRouteMissingError(err) {
 function findSeededTable(token) {
   const normalized = String(token || '').trim().toUpperCase()
   if (!normalized) return null
-  const compact = normalized.replace(/[^A-Z0-9]/g, '')
+  const compact = normalized.replace(/[^A-Z0-9]/g, '').replace(/T0+([1-9]\d*)/g, 'T$1')
   const list = tables.value.length ? tables.value : SEEDED_QR_TABLES
   return (
     list.find((t) => {
-      const qr = String(t.qr_token || '').toUpperCase()
-      const num = String(t.table_number || '').toUpperCase()
-      return qr === normalized || num === normalized || num.replace(/[^A-Z0-9]/g, '') === compact
+      const qr = String(t.qr_token || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/T0+([1-9]\d*)/g, 'T$1')
+      const num = String(t.table_number || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/T0+([1-9]\d*)/g, 'T$1')
+      return String(t.qr_token || '').toUpperCase() === normalized || String(t.table_number || '').toUpperCase() === normalized || qr === compact || num === compact
     }) || null
   )
 }
@@ -367,7 +351,6 @@ function findSeededTable(token) {
 function applyResolvedTable(tableData, fallbackToken, { updateQuery = true } = {}) {
   const token = tableData?.qr_token || fallbackToken
   activeTable.value = tableData
-  manualQrInput.value = token
   try {
     sessionStorage.setItem(TABLE_STORAGE_KEY, token)
   } catch {
@@ -388,7 +371,7 @@ function resolveFromSeededFallback(cleanToken, updateQuery) {
     applyResolvedTable({ ...seededMatch, previewOnly: true }, cleanToken, { updateQuery })
     return true
   }
-  qrError.value = 'Public QR API (/api/public/*) is not deployed on the backend yet. Pick a seeded table below or try ROS-T03-MAIN.'
+  qrError.value = 'Table QR code could not be matched. Please scan the QR code printed on your table.'
   return false
 }
 
@@ -418,31 +401,6 @@ async function selectTableToken(token, { updateQuery = true } = {}) {
   }
 }
 
-async function submitManualQr() {
-  const ok = await selectTableToken(manualQrInput.value)
-  if (ok) {
-    qrModalOpen.value = false
-    showToast(`Linked to Table ${activeTable.value?.table_number}`)
-  }
-}
-
-async function pickQuickTable(token) {
-  const ok = await selectTableToken(token)
-  if (ok) {
-    qrModalOpen.value = false
-    showToast(`Linked to Table ${activeTable.value?.table_number}`)
-  }
-}
-
-async function copyQrUrl() {
-  try {
-    await navigator.clipboard.writeText(currentQrUrl.value)
-    showToast('QR table link copied')
-  } catch {
-    showToast(currentQrUrl.value)
-  }
-}
-
 async function placeOrder() {
   orderError.value = ''
   if (!cart.value.length) {
@@ -450,8 +408,7 @@ async function placeOrder() {
     return
   }
   if (!activeTable.value?.qr_token) {
-    qrModalOpen.value = true
-    orderError.value = 'Please select or scan your dining table QR code first.'
+    orderError.value = 'Please scan the QR code printed on your table first.'
     return
   }
   if (submittingOrder.value) return
@@ -606,21 +563,19 @@ function scrollToTop() {
             </div>
           </button>
 
-          <button
-            type="button"
-            class="inline-flex max-w-[200px] items-center gap-1.5 rounded-full border border-[#DFD7C1] bg-[#FAF7EE] px-3 py-1.5 text-[11px] font-semibold text-[#1D4D3E] transition hover:bg-white sm:max-w-xs"
-            @click="qrModalOpen = true"
+          <div
+            class="inline-flex max-w-[200px] items-center gap-1.5 rounded-full border border-[#DFD7C1] bg-[#FAF7EE] px-3 py-1.5 text-[11px] font-semibold text-[#1D4D3E] sm:max-w-xs"
           >
             <span v-if="resolvingQr" class="size-2.5 shrink-0 animate-spin rounded-full border-2 border-[#1D4D3E] border-t-transparent"></span>
             <span v-else class="relative flex size-2 shrink-0">
-              <span class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F2C94C] opacity-85"></span>
+              <span v-if="activeTable" class="absolute inline-flex h-full w-full animate-ping rounded-full bg-[#F2C94C] opacity-85"></span>
               <span class="relative inline-flex size-2 rounded-full bg-[#1D4D3E]"></span>
             </span>
             <MapPin :size="11" class="shrink-0 text-[#1D4D3E]" />
             <span class="truncate">
-              {{ resolvingQr ? 'Linking table...' : activeTable ? `Table ${activeTable.table_number} · ${activeTable.zone}` : 'Select Table QR' }}
+              {{ resolvingQr ? 'Linking table...' : activeTable ? `Table ${activeTableLabel} · ${activeTable.zone}` : 'Dine-In Menu' }}
             </span>
-          </button>
+          </div>
         </div>
 
         <!-- Desktop Inline Search Pill -->
@@ -656,12 +611,11 @@ function scrollToTop() {
 
           <button
             type="button"
-            aria-label="Table QR & Notifications"
+            aria-label="Order Notifications"
             class="relative grid size-9 place-items-center rounded-full border border-[#DFD7C1] bg-[#FAF7EE] text-[#1D4D3E] transition hover:border-[#1D4D3E]/40 hover:bg-white"
-            @click="qrModalOpen = true"
+            @click="router.push(placedOrder ? `/preview?order=${placedOrder.order_number}` : '/preview')"
           >
-            <Bell v-if="placedOrder" :size="16" />
-            <QrCode v-else :size="16" />
+            <Bell :size="16" />
             <span v-if="placedOrder" class="absolute right-2 top-2 size-2 rounded-full bg-[#F2C94C] ring-2 ring-[#FAF7EE]"></span>
           </button>
 
@@ -808,14 +762,6 @@ function scrollToTop() {
                   <span>Explore Menu</span>
                   <ArrowRight :size="14" />
                 </button>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1.5 rounded-full border border-[#DFD7C1] bg-white px-4 py-2.5 text-xs font-semibold text-[#1D4D3E] transition hover:border-[#1D4D3E]/40"
-                  @click="qrModalOpen = true"
-                >
-                  <QrCode :size="14" />
-                  <span>{{ activeTable ? `Table ${activeTable.table_number}` : 'Select Table QR' }}</span>
-                </button>
               </div>
             </div>
 
@@ -836,7 +782,7 @@ function scrollToTop() {
             <div v-else class="flex items-center justify-between gap-3 rounded-2xl border border-[#DFD7C1] bg-[#EFEAD8]/65 p-3.5">
               <div>
                 <p class="text-xs font-bold text-[#1D4D3E]">
-                  {{ activeTable ? `Table ${activeTable.table_number} · ${activeTable.zone}` : 'Link your Table QR' }}
+                  {{ activeTable ? `Table ${activeTableLabel} · ${activeTable.zone}` : 'Scan your table QR to order' }}
                 </p>
                 <p class="text-[11px] text-[#5A6B62] tabular-nums">
                   {{ cartCount }} item{{ cartCount === 1 ? '' : 's' }} in cart · ${{ cartSubtotal.toFixed(2) }}
@@ -1144,25 +1090,17 @@ function scrollToTop() {
         <div class="mx-auto max-w-xl">
           <header class="mb-6 flex items-center justify-between">
             <h1 class="font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E]">Table &amp; Orders</h1>
-            <button
-              type="button"
-              aria-label="Edit Table QR"
-              class="grid size-10 place-items-center rounded-full border border-[#DFD7C1] bg-[#FAF7EE] text-[#1D4D3E] shadow-2xs hover:bg-white"
-              @click="qrModalOpen = true"
-            >
-              <Pencil :size="16" />
-            </button>
           </header>
 
           <div class="mb-7 flex flex-col items-center rounded-[28px] border border-[#DFD7C1] bg-[#FAF7EE] p-6 text-center shadow-2xs">
             <div class="grid size-16 place-items-center rounded-full bg-[#1D4D3E] text-[#F2C94C] shadow-md">
-              <QrCode :size="26" />
+              <UtensilsCrossed :size="26" />
             </div>
             <h2 class="mt-3 font-display text-xl font-extrabold tracking-tight text-[#1D4D3E]">
-              {{ activeTable ? `Table ${activeTable.table_number}` : 'Guest Table' }}
+              {{ activeTable ? `Table ${activeTableLabel}` : 'Guest Table' }}
             </h2>
             <p class="mt-0.5 text-xs text-[#5A6B62]">
-              {{ activeTable ? `${activeTable.zone} · ${activeTable.qr_token}` : 'Scan a table QR to link your order' }}
+              {{ activeTable ? `${activeTable.zone} · ${activeTable.capacity || 2} Seats` : 'Scan the QR plaque on your table to link your order' }}
             </p>
           </div>
 
@@ -1196,23 +1134,6 @@ function scrollToTop() {
                 <p class="text-sm font-bold text-[#1D4D3E]">Saved Dishes</p>
                 <p class="truncate text-xs text-[#5A6B62]">
                   {{ favoriteCount }} saved favorite dish(es)
-                </p>
-              </div>
-              <ChevronRight :size="16" class="shrink-0 text-[#5A6B62]" />
-            </button>
-
-            <button
-              type="button"
-              class="flex w-full items-center gap-3.5 rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] px-4 py-3.5 text-left shadow-2xs transition hover:border-[#1D4D3E]/40 hover:bg-white"
-              @click="qrModalOpen = true"
-            >
-              <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F2C94C]/45 text-[#1D4D3E]">
-                <MapPin :size="18" />
-              </span>
-              <div class="min-w-0 flex-1">
-                <p class="text-sm font-bold text-[#1D4D3E]">Table QR Pass</p>
-                <p class="truncate text-xs text-[#5A6B62]">
-                  {{ activeTable ? `${activeTable.table_number} · ${activeTable.name || activeTable.zone}` : 'Tap to choose your table' }}
                 </p>
               </div>
               <ChevronRight :size="16" class="shrink-0 text-[#5A6B62]" />
@@ -1255,14 +1176,13 @@ function scrollToTop() {
               Browse freshly prepared dishes, customize sauces and kitchen notes, and send orders directly to your dining table pass.
             </p>
             <div class="mt-4 flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                class="inline-flex items-center gap-1.5 rounded-full border border-[#F2C94C]/40 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white transition hover:bg-white/20"
-                @click="qrModalOpen = true"
+              <span
+                v-if="activeTable"
+                class="inline-flex items-center gap-1.5 rounded-full border border-[#F2C94C]/40 bg-white/10 px-3 py-1.5 text-xs font-semibold text-white"
               >
-                <QrCode :size="13" class="text-[#F2C94C]" />
-                <span>{{ activeTable ? `Table ${activeTable.table_number} (${activeTable.zone})` : 'Select Table QR' }}</span>
-              </button>
+                <MapPin :size="13" class="text-[#F2C94C]" />
+                <span>Table {{ activeTableLabel }} · {{ activeTable.zone }}</span>
+              </span>
               <span
                 v-if="!loadingMenu"
                 class="inline-flex items-center gap-1.5 rounded-full bg-[#F2C94C]/15 px-3 py-1.5 text-[11px] font-semibold text-[#F2C94C] tabular-nums"
@@ -1294,20 +1214,6 @@ function scrollToTop() {
                 >
                   Track Kitchen Order
                 </button>
-              </li>
-              <li>
-                <button
-                  type="button"
-                  class="transition hover:text-[#F2C94C]"
-                  @click="qrModalOpen = true"
-                >
-                  Switch Table QR Pass
-                </button>
-              </li>
-              <li>
-                <router-link to="/qr-codes" class="transition hover:text-[#F2C94C]">
-                  Printable Table QR Sheet
-                </router-link>
               </li>
             </ul>
           </div>
@@ -1386,7 +1292,7 @@ function scrollToTop() {
       class="fixed inset-x-3 bottom-2.5 z-40 rounded-full border border-[#DFD7C1] bg-[#FAF7EE]/95 shadow-[0_10px_30px_rgba(29,77,62,0.16)] backdrop-blur-xl md:hidden"
       style="padding-bottom: env(safe-area-inset-bottom, 0px);"
     >
-      <nav aria-label="Customer ordering navigation" class="grid grid-cols-5 px-2 py-1.5">
+      <nav aria-label="Customer ordering navigation" class="grid grid-cols-4 px-2 py-1.5">
         <button
           type="button"
           class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-[10px] font-semibold transition"
@@ -1422,15 +1328,6 @@ function scrollToTop() {
             </span>
           </div>
           <span>Cart</span>
-        </button>
-
-        <button
-          type="button"
-          class="flex flex-col items-center justify-center gap-0.5 rounded-full py-1 text-[10px] font-semibold text-[#5A6B62] transition hover:text-[#1D4D3E]"
-          @click="qrModalOpen = true"
-        >
-          <QrCode :size="18" />
-          <span>Table QR</span>
         </button>
 
         <button
@@ -1689,17 +1586,10 @@ function scrollToTop() {
           <div class="text-center">
             <h2 class="text-base font-bold text-slate-900">My Cart</h2>
             <p class="text-[11px] font-medium text-slate-500">
-              {{ activeTable ? `Table ${activeTable.table_number} · ${activeTable.zone}` : 'No Table Selected' }}
+              {{ activeTable ? `Table ${activeTableLabel} · ${activeTable.zone}` : 'Scan tabletop QR to order' }}
             </p>
           </div>
-          <button
-            type="button"
-            class="grid size-10 place-items-center rounded-full bg-white text-slate-800 shadow-2xs hover:bg-emerald-50 hover:text-emerald-800"
-            title="Switch table QR"
-            @click="qrModalOpen = true"
-          >
-            <QrCode :size="16" />
-          </button>
+          <div class="size-10 shrink-0"></div>
         </div>
 
         <div class="flex-1 overflow-y-auto px-5 pb-4">
@@ -1852,126 +1742,6 @@ function scrollToTop() {
             <span>{{ submittingOrder ? 'Sending Order...' : 'Place Order' }}</span>
           </button>
         </div>
-      </div>
-    </div>
-
-    <!-- Table QR Selector Modal -->
-    <div
-      v-if="qrModalOpen"
-      class="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-xs"
-      @click.self="qrModalOpen = false"
-    >
-      <div class="max-h-[90vh] w-full max-w-md overflow-y-auto rounded-[28px] bg-[#EFEAD8] p-5 shadow-2xl sm:p-6">
-        <div class="flex items-center justify-between">
-          <div class="flex items-center gap-2.5">
-            <div class="grid size-10 place-items-center rounded-full bg-emerald-800 text-white">
-              <QrCode :size="18" />
-            </div>
-            <div>
-              <h2 class="text-base font-bold text-slate-900">Table QR Pass</h2>
-              <p class="text-[11px] text-slate-500">Select your table or enter a scanned QR code</p>
-            </div>
-          </div>
-          <button
-            type="button"
-            class="grid size-8 place-items-center rounded-full bg-white text-slate-500 hover:bg-emerald-50 hover:text-emerald-800"
-            @click="qrModalOpen = false"
-          >
-            <X :size="16" />
-          </button>
-        </div>
-
-        <form class="mt-4 flex gap-2" @submit.prevent="submitManualQr">
-          <input
-            v-model="manualQrInput"
-            type="text"
-            placeholder="Enter QR token (e.g. ROS-T01-MAIN)"
-            class="min-w-0 flex-1 rounded-full border border-slate-200/80 bg-white px-4 py-2.5 text-xs text-slate-900 focus:border-emerald-700 focus:outline-none"
-          />
-          <button
-            type="submit"
-            :disabled="resolvingQr || !manualQrInput.trim()"
-            class="rounded-full bg-emerald-800 px-4 py-2 text-xs font-semibold text-white hover:bg-emerald-900 disabled:opacity-50"
-          >
-            {{ resolvingQr ? '...' : 'Apply' }}
-          </button>
-        </form>
-
-        <p v-if="qrError" class="mt-2 text-xs font-semibold text-rose-600">{{ qrError }}</p>
-
-        <div
-          v-if="publicRouteMissing"
-          class="mt-3 rounded-2xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-[11px] leading-relaxed text-amber-800"
-        >
-          <span class="font-bold">Preview QR Mode:</span> The configured API server does not have
-          <code class="font-mono">/api/public/tables</code> deployed yet. Push <code class="font-mono">backend/</code> changes to Render or set
-          <code class="font-mono">VITE_API_URL=/api</code> with <code class="font-mono">php artisan serve</code> for live checkout.
-        </div>
-
-        <div v-if="tables.length" class="mt-4">
-          <p class="mb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">Quick Select Table</p>
-          <div class="grid max-h-48 grid-cols-2 gap-2 overflow-y-auto pr-1">
-            <button
-              v-for="t in tables"
-              :key="t.id"
-              type="button"
-              class="flex w-full min-w-0 flex-col items-start overflow-hidden rounded-2xl border p-3 text-left transition"
-              :class="
-                activeTable?.qr_token === t.qr_token
-                  ? 'border-emerald-800 bg-emerald-800 text-white shadow-sm'
-                  : 'border-slate-200/70 bg-white text-slate-900 hover:border-emerald-200 hover:bg-[#EAF3EC]'
-              "
-              @click="pickQuickTable(t.qr_token)"
-            >
-              <div class="flex w-full items-center justify-between gap-1">
-                <span class="truncate text-xs font-bold">{{ t.table_number }}</span>
-                <span class="shrink-0 text-[10px] opacity-75">{{ t.capacity }} seats</span>
-              </div>
-              <span class="mt-0.5 w-full truncate text-[11px] opacity-80">{{ t.name || t.zone }}</span>
-              <span class="mt-1 w-full truncate font-mono text-[9px] opacity-70">{{ t.qr_token }}</span>
-            </button>
-          </div>
-        </div>
-
-        <div v-if="activeTable" class="mt-4 rounded-2xl border border-slate-200/70 bg-white p-3.5">
-          <div class="flex flex-col items-center gap-3 sm:flex-row sm:items-center">
-            <QrCodeMatrix
-              :value="currentQrUrl"
-              :size="120"
-              :label="`QR Code for ${activeTable.table_number}`"
-            />
-            <div class="min-w-0 flex-1 text-center sm:text-left">
-              <p class="text-xs font-bold text-slate-900">
-                Table {{ activeTable.table_number }} · {{ activeTable.name || activeTable.zone }}
-              </p>
-              <p class="mt-1 truncate font-mono text-[10px] text-slate-500">{{ currentQrUrl }}</p>
-              <div class="mt-2.5 flex flex-wrap justify-center gap-1.5 sm:justify-start">
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1 rounded-full bg-slate-100 px-3 py-1.5 text-[11px] font-semibold text-slate-800 hover:bg-emerald-50 hover:text-emerald-800"
-                  @click="copyQrUrl"
-                >
-                  <Copy :size="12" /> Copy Link
-                </button>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-1 rounded-full bg-emerald-800 px-3 py-1.5 text-[11px] font-semibold text-white hover:bg-emerald-900"
-                  @click="downloadCurrentTableQr"
-                >
-                  <Download :size="12" /> Download PNG
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <button
-          type="button"
-          class="mt-3 flex w-full items-center justify-center gap-1.5 rounded-full border border-slate-200/80 bg-white py-2.5 text-xs font-semibold text-slate-800 shadow-2xs transition hover:bg-emerald-50 hover:text-emerald-800"
-          @click="qrModalOpen = false; router.push('/qr-codes')"
-        >
-          <ExternalLink :size="13" /> Open Printable Table 01 &amp; 02 QR Sheet
-        </button>
       </div>
     </div>
 

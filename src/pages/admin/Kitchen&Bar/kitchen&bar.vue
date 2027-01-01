@@ -1,8 +1,21 @@
 <script setup>
 import { computed, onMounted, onUnmounted, reactive, ref } from 'vue'
+import { RouterLink } from 'vue-router'
+import {
+  Check,
+  ChefHat,
+  Clock3,
+  Eye,
+  Flame,
+  RefreshCw,
+  Search,
+  TimerReset,
+  UtensilsCrossed,
+} from '@lucide/vue'
 import AdminLayout from '../../../components/admin/AdminLayout.vue'
-import { Check, Clock3, RefreshCw, Search } from '@lucide/vue'
+import { useToast } from '../../../composables/useToast'
 import { fetchOrders, updateOrderStatus } from '../../../services/order.js'
+import { formatDuration } from '../../../utils/format.js'
 import {
   computeElapsedMinutes,
   extractOrdersList,
@@ -10,43 +23,80 @@ import {
   resolveOrderTableLabel,
 } from '../../../utils/kitchenOrders.js'
 
+const toast = useToast()
 const search = ref('')
 const activeStation = ref('All stations')
+const activeStatusFilter = ref('All') // 'All' | 'Pending' | 'In Kitchen' | 'Ready'
 const orders = ref([])
 const loading = ref(true)
 const error = ref('')
 const updatingIds = reactive({})
 let pollTimer = null
 
-const statusLabel = (status) => ({
-  pending: 'Pending',
-  preparing: 'In progress',
-  ready: 'Ready',
-  completed: 'Completed',
-  cancelled: 'Cancelled',
-}[String(status || 'pending').toLowerCase()] || 'Pending')
+const statusMeta = (raw) => {
+  const s = String(raw || 'pending').toLowerCase()
+  if (s === 'preparing' || s === 'in_kitchen' || s === 'in_progress') {
+    return {
+      key: 'preparing',
+      label: 'In Kitchen',
+      pill: 'border-sky-200 bg-sky-50 text-sky-800',
+      bar: 'bg-sky-500',
+      actionLabel: 'Mark Ready',
+      nextApi: 'ready',
+    }
+  }
+  if (s === 'ready') {
+    return {
+      key: 'ready',
+      label: 'Ready',
+      pill: 'border-[#1D4D3E]/25 bg-[#F2C94C]/45 text-[#1D4D3E]',
+      bar: 'bg-[#1D4D3E]',
+      actionLabel: 'Complete Order',
+      nextApi: 'completed',
+    }
+  }
+  return {
+    key: 'pending',
+    label: 'Pending',
+    pill: 'border-amber-200 bg-amber-50 text-amber-800',
+    bar: 'bg-amber-500',
+    actionLabel: 'Start Preparing',
+    nextApi: 'preparing',
+  }
+}
 
 const mapOrder = (order) => {
-  const orderItems = order.items || []
-  const itemNames = orderItems.map((entry) => {
+  const orderItems = Array.isArray(order.items) ? order.items : []
+  const parsedItems = orderItems.map((entry, idx) => {
     const menuItem = entry.menuItem || entry.menu_item || entry
-    const name = menuItem.name || 'Menu item'
-    const quantity = entry.quantity ?? entry.qty ?? 1
-    const note = entry.note ? ` (${entry.note})` : ''
-    return `${name} ×${quantity}${note}`
+    return {
+      key: `${entry.id || idx}-${menuItem.name || 'item'}`,
+      name: menuItem.name || 'Menu dish',
+      qty: Number(entry.quantity ?? entry.qty ?? 1),
+      note: entry.note || '',
+    }
   })
-  const baseTable = resolveOrderTableLabel(order)
-  const zone = order.session?.table?.zone
-  const tableName = zone && !baseTable.includes(zone) ? `${baseTable} · ${zone}` : baseTable
+
+  const shortTable = resolveOrderTableLabel(order)
+  const zone = order.session?.table?.zone || ''
+  const meta = statusMeta(order.status)
 
   return {
-    id: order.order_number || order.id,
+    id: order.order_number || `ORD-${order.id}`,
     numericId: order.id,
-    table: tableName,
+    shortTable,
+    zone,
     station: resolveOrderStation(order, 'compact'),
-    items: itemNames.join(', ') || 'No items',
+    note: order.note || '',
+    parsedItems,
+    searchItemsText: parsedItems.map((i) => `${i.qty}x ${i.name} ${i.note}`).join(' '),
     elapsed: computeElapsedMinutes(order.created_at),
-    status: statusLabel(order.status),
+    status: meta.label,
+    statusKey: meta.key,
+    pillClass: meta.pill,
+    barClass: meta.bar,
+    actionLabel: meta.actionLabel,
+    nextApi: meta.nextApi,
   }
 }
 
@@ -57,7 +107,7 @@ async function loadKitchenBar({ silent = false } = {}) {
     const response = await fetchOrders({ per_page: 100 })
     const orderList = extractOrdersList(response)
     orders.value = orderList
-      .filter((order) => !['completed', 'cancelled'].includes(String(order.status).toLowerCase()))
+      .filter((order) => !['completed', 'cancelled'].includes(String(order.status || '').toLowerCase()))
       .map(mapOrder)
   } catch (err) {
     error.value = err.message || 'Unable to load kitchen orders.'
@@ -75,55 +125,62 @@ onUnmounted(() => {
   if (pollTimer) window.clearInterval(pollTimer)
 })
 
+const counts = computed(() => ({
+  all: orders.value.length,
+  pending: orders.value.filter((order) => order.status === 'Pending').length,
+  preparing: orders.value.filter((order) => order.status === 'In Kitchen').length,
+  ready: orders.value.filter((order) => order.status === 'Ready').length,
+}))
+
 const visibleOrders = computed(() => {
   const query = search.value.trim().toLowerCase()
   return orders.value.filter((order) => {
     const matchesStation = activeStation.value === 'All stations' || order.station === activeStation.value
-    const matchesSearch = !query || [order.id, order.table, order.items, order.status].some((value) => String(value).toLowerCase().includes(query))
-    return matchesStation && matchesSearch
+    const matchesStatus = activeStatusFilter.value === 'All' || order.status === activeStatusFilter.value
+    const matchesSearch =
+      !query ||
+      [order.id, order.shortTable, order.zone, order.searchItemsText, order.status]
+        .some((value) => String(value || '').toLowerCase().includes(query))
+    return matchesStation && matchesStatus && matchesSearch
   })
 })
 
-const counts = computed(() => ({
-  pending: orders.value.filter((order) => order.status === 'Pending').length,
-  preparing: orders.value.filter((order) => order.status === 'In progress').length,
-  ready: orders.value.filter((order) => order.status === 'Ready').length,
-}))
-
-const statusClass = (status) => ({
-  Pending: 'bg-amber-50 text-amber-700 ring-amber-200',
-  'In progress': 'bg-sky-50 text-sky-700 ring-sky-200',
-  Ready: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
-  Completed: 'bg-slate-100 text-slate-600 ring-slate-200',
-  Cancelled: 'bg-rose-50 text-rose-700 ring-rose-200',
-}[status])
+function toggleStatusFilter(label) {
+  activeStatusFilter.value = activeStatusFilter.value === label ? 'All' : label
+}
 
 async function advanceOrder(order) {
   const key = order.numericId ?? order.id
   if (updatingIds[key]) return
-  const previousStatus = order.status
-  const nextApiStatus = previousStatus === 'Pending'
-    ? 'preparing'
-    : previousStatus === 'In progress'
-      ? 'ready'
-      : 'completed'
+
+  const snapshot = { ...order }
+  const nextApiStatus = order.nextApi
   const prevIndex = orders.value.findIndex((o) => o.id === order.id)
 
   error.value = ''
   updatingIds[key] = true
+
   if (nextApiStatus === 'completed') {
     orders.value = orders.value.filter((o) => o.id !== order.id)
   } else {
-    order.status = nextApiStatus === 'preparing' ? 'In progress' : 'Ready'
+    const nextMeta = statusMeta(nextApiStatus)
+    order.status = nextMeta.label
+    order.statusKey = nextMeta.key
+    order.pillClass = nextMeta.pill
+    order.barClass = nextMeta.bar
+    order.actionLabel = nextMeta.actionLabel
+    order.nextApi = nextMeta.nextApi
   }
 
   try {
     await updateOrderStatus(key, nextApiStatus)
+    toast.show(`Ticket #${order.id} updated`)
   } catch (err) {
     if (nextApiStatus === 'completed') {
-      orders.value.splice(prevIndex >= 0 ? prevIndex : 0, 0, order)
+      orders.value.splice(prevIndex >= 0 ? prevIndex : 0, 0, snapshot)
+    } else {
+      Object.assign(order, snapshot)
     }
-    order.status = previousStatus
     error.value = err.message || 'Unable to update order status.'
   } finally {
     delete updatingIds[key]
@@ -133,26 +190,32 @@ async function advanceOrder(order) {
 
 <template>
   <AdminLayout section="Operations" title="Kitchen & Bar">
-    <div>
-      <header class="mb-6 flex flex-col gap-4 sm:flex-row sm:items-end sm:justify-between">
+    <div class="space-y-4">
+      <!-- Page Header -->
+      <header class="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <p class="text-[11px] font-bold uppercase tracking-[0.16em] text-emerald-700">Restaurant Operations</p>
-          <h1 class="mt-1 text-2xl font-bold tracking-tight text-slate-900 sm:text-3xl">Kitchen &amp; Bar</h1>
-          <p class="mt-1 text-sm text-slate-500">Track incoming tickets and move each order through preparation.</p>
+          <p class="text-[11px] font-bold uppercase tracking-[0.15em] text-[#1D4D3E]">Kitchen Queue</p>
+          <h1 class="mt-0.5 font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E] sm:text-3xl">
+            Kitchen &amp; Bar
+          </h1>
+          <p class="mt-0.5 text-xs text-[#5A6B62]">
+            Tap a summary card to filter tickets, inspect dishes, or move orders to the next stage in one click.
+          </p>
         </div>
+
         <div class="flex w-full flex-wrap items-center gap-2 sm:w-auto sm:justify-end">
-          <label class="relative block flex-1 sm:w-56 sm:flex-initial">
-            <Search :size="16" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+          <label class="relative block flex-1 sm:w-64 sm:flex-initial">
+            <Search :size="15" class="absolute left-3 top-1/2 -translate-y-1/2 text-[#6B7A72]" />
             <input
               v-model="search"
               type="search"
-              placeholder="Search order or table..."
-              class="w-full rounded-xl border border-slate-200 bg-white py-2.5 pl-9 pr-3 text-xs text-slate-800 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100"
+              placeholder="Search table, dish, or #..."
+              class="w-full rounded-xl border border-[#DFD7C1] bg-white py-2.5 pl-9 pr-3 text-xs font-medium text-[#1D4D3E] placeholder:text-[#7A8880] focus:border-[#1D4D3E] focus:outline-none"
             />
           </label>
           <button
             type="button"
-            class="btn-3d-secondary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2.5 text-xs font-semibold text-slate-700 disabled:opacity-50"
+            class="btn-3d-secondary !py-2.5"
             :disabled="loading"
             @click="loadKitchenBar()"
           >
@@ -161,45 +224,107 @@ async function advanceOrder(order) {
         </div>
       </header>
 
-      <p v-if="error" role="alert" class="mb-6 rounded-xl border border-rose-100 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-600">
+      <p v-if="error" role="alert" class="rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-semibold text-rose-700">
         {{ error }}
       </p>
-      <p v-if="loading" role="status" aria-live="polite" class="mb-6 flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
-        <span aria-hidden="true" class="size-3.5 animate-spin rounded-full border-2 border-emerald-700 border-t-transparent"></span>
-        Loading kitchen orders…
-      </p>
 
-      <section class="mb-6 grid gap-4 sm:grid-cols-3" aria-label="Kitchen order summary">
-        <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Pending</p>
-          <p class="mt-2 text-3xl font-bold text-amber-600">{{ counts.pending }}</p>
-          <p class="mt-1 text-xs text-slate-400">Waiting to be accepted</p>
-        </article>
-        <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">In Preparation</p>
-          <p class="mt-2 text-3xl font-bold text-sky-600">{{ counts.preparing }}</p>
-          <p class="mt-1 text-xs text-slate-400">Being prepared now</p>
-        </article>
-        <article class="rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm">
-          <p class="text-xs font-semibold uppercase tracking-wider text-slate-500">Ready to Serve</p>
-          <p class="mt-2 text-3xl font-bold text-emerald-700">{{ counts.ready }}</p>
-          <p class="mt-1 text-xs text-slate-400">Waiting for pickup</p>
-        </article>
+      <!-- Clickable 3 KPI Filter Cards -->
+      <section class="grid gap-3.5 sm:grid-cols-3" aria-label="Filter tickets by status">
+        <button
+          type="button"
+          class="flex items-center gap-3.5 rounded-2xl border p-4 text-left transition"
+          :class="
+            activeStatusFilter === 'Pending'
+              ? 'border-[#1D4D3E] bg-[#FAF7EE] ring-2 ring-[#1D4D3E]/15 shadow-sm'
+              : 'border-[#DFD7C1] bg-white hover:border-[#1D4D3E]/40'
+          "
+          @click="toggleStatusFilter('Pending')"
+        >
+          <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-800">
+            <TimerReset :size="20" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#5A6B62]">Pending</p>
+            <p class="mt-0.5 font-display text-2xl font-extrabold text-amber-700 tabular-nums">{{ counts.pending }}</p>
+            <p class="text-[11px] text-[#5A6B62]">Waiting to start</p>
+          </div>
+          <span v-if="activeStatusFilter === 'Pending'" class="rounded-full bg-[#1D4D3E] px-2 py-0.5 text-[10px] font-bold text-[#F2C94C]">
+            Active
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="flex items-center gap-3.5 rounded-2xl border p-4 text-left transition"
+          :class="
+            activeStatusFilter === 'In Kitchen'
+              ? 'border-[#1D4D3E] bg-[#FAF7EE] ring-2 ring-[#1D4D3E]/15 shadow-sm'
+              : 'border-[#DFD7C1] bg-white hover:border-[#1D4D3E]/40'
+          "
+          @click="toggleStatusFilter('In Kitchen')"
+        >
+          <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-sky-100 text-sky-800">
+            <Flame :size="20" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#5A6B62]">In Preparation</p>
+            <p class="mt-0.5 font-display text-2xl font-extrabold text-sky-700 tabular-nums">{{ counts.preparing }}</p>
+            <p class="text-[11px] text-[#5A6B62]">Cooking on the line</p>
+          </div>
+          <span v-if="activeStatusFilter === 'In Kitchen'" class="rounded-full bg-[#1D4D3E] px-2 py-0.5 text-[10px] font-bold text-[#F2C94C]">
+            Active
+          </span>
+        </button>
+
+        <button
+          type="button"
+          class="flex items-center gap-3.5 rounded-2xl border p-4 text-left transition"
+          :class="
+            activeStatusFilter === 'Ready'
+              ? 'border-[#1D4D3E] bg-[#FAF7EE] ring-2 ring-[#1D4D3E]/15 shadow-sm'
+              : 'border-[#DFD7C1] bg-white hover:border-[#1D4D3E]/40'
+          "
+          @click="toggleStatusFilter('Ready')"
+        >
+          <div class="grid size-11 shrink-0 place-items-center rounded-xl bg-[#F2C94C]/45 text-[#1D4D3E]">
+            <ChefHat :size="20" />
+          </div>
+          <div class="min-w-0 flex-1">
+            <p class="text-[11px] font-bold uppercase tracking-wider text-[#5A6B62]">Ready to Serve</p>
+            <p class="mt-0.5 font-display text-2xl font-extrabold text-[#1D4D3E] tabular-nums">{{ counts.ready }}</p>
+            <p class="text-[11px] text-[#5A6B62]">Ready for table pickup</p>
+          </div>
+          <span v-if="activeStatusFilter === 'Ready'" class="rounded-full bg-[#1D4D3E] px-2 py-0.5 text-[10px] font-bold text-[#F2C94C]">
+            Active
+          </span>
+        </button>
       </section>
 
-      <section class="overflow-hidden rounded-2xl border border-slate-200/80 bg-white shadow-sm">
-        <div class="flex flex-col gap-3 border-b border-slate-100 p-5 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h2 class="text-base font-bold text-slate-900">Order Tickets</h2>
-            <p class="mt-0.5 text-xs text-slate-500">{{ visibleOrders.length }} tickets shown</p>
+      <!-- Tickets Board -->
+      <section class="overflow-hidden rounded-[24px] border border-[#DFD7C1] bg-white shadow-sm">
+        <div class="flex flex-col gap-3 border-b border-[#EDE7D4] bg-[#FAF7EE] px-5 py-4 sm:flex-row sm:items-center sm:justify-between">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="text-base font-extrabold text-[#1D4D3E]">Order Tickets</h2>
+            <span class="rounded-full border border-[#DFD7C1] bg-white px-2.5 py-0.5 text-[11px] font-bold text-[#1D4D3E]">
+              {{ visibleOrders.length }} shown
+            </span>
+            <button
+              v-if="activeStatusFilter !== 'All'"
+              type="button"
+              class="rounded-full bg-[#EFEAD8] px-2.5 py-0.5 text-[11px] font-bold text-[#1D4D3E] hover:bg-[#F2C94C]/45"
+              @click="activeStatusFilter = 'All'"
+            >
+              Clear "{{ activeStatusFilter }}" filter ×
+            </button>
           </div>
-          <div class="flex gap-2">
+
+          <div class="flex flex-wrap gap-1.5 rounded-xl border border-[#DFD7C1] bg-white p-1">
             <button
               v-for="station in ['All stations', 'Kitchen', 'Bar']"
               :key="station"
               type="button"
-              class="rounded-full px-3.5 py-1.5 text-xs font-semibold transition"
-              :class="activeStation === station ? 'bg-emerald-800 text-white shadow-sm' : 'bg-slate-100 text-slate-600 hover:bg-slate-200'"
+              class="rounded-lg px-3 py-1.5 text-xs font-bold transition"
+              :class="activeStation === station ? 'bg-[#1D4D3E] text-[#FAF7EE]' : 'text-[#5A6B62] hover:text-[#1D4D3E]'"
               @click="activeStation = station"
             >
               {{ station }}
@@ -207,46 +332,101 @@ async function advanceOrder(order) {
           </div>
         </div>
 
-        <div class="grid gap-4 p-5 md:grid-cols-2 xl:grid-cols-3">
-          <article v-for="order in visibleOrders" :key="order.id" class="flex flex-col rounded-2xl border border-slate-200/80 bg-white p-5 shadow-sm transition hover:border-emerald-200">
-            <div class="flex items-start justify-between gap-3">
-              <div>
-                <p class="text-base font-bold text-emerald-800">#{{ order.id }}</p>
-                <p class="mt-0.5 text-xs text-slate-500">{{ order.table }} <span class="mx-1 text-slate-300">•</span> {{ order.station }}</p>
+        <p v-if="loading && !orders.length" class="px-5 py-12 text-center text-xs font-semibold text-[#5A6B62]">
+          Loading kitchen and bar tickets…
+        </p>
+
+        <div v-else class="grid gap-4 p-4 sm:p-5 md:grid-cols-2 xl:grid-cols-3">
+          <article
+            v-for="order in visibleOrders"
+            :key="order.id"
+            class="flex flex-col overflow-hidden rounded-2xl border border-[#DFD7C1] bg-white shadow-2xs transition hover:border-[#1D4D3E]/45 hover:shadow-sm"
+          >
+            <!-- Colored Top Priority Strip -->
+            <div class="h-1.5 w-full" :class="order.barClass"></div>
+
+            <!-- Card Header: Prominent Table Badge + Ticket # -->
+            <div class="flex items-start justify-between gap-3 border-b border-[#EDE7D4] bg-[#FAF7EE]/65 px-4 py-3.5">
+              <div class="flex min-w-0 items-center gap-3">
+                <div class="grid h-10 min-w-[44px] shrink-0 place-items-center rounded-xl bg-[#1D4D3E] px-2 font-display text-xs font-extrabold text-[#F2C94C]">
+                  {{ order.shortTable }}
+                </div>
+                <div class="min-w-0">
+                  <p class="truncate text-sm font-extrabold text-[#1D4D3E]">#{{ order.id }}</p>
+                  <p class="truncate text-[11px] font-medium text-[#5A6B62]">
+                    {{ order.zone || 'Main Hall' }} · {{ order.station }}
+                  </p>
+                </div>
               </div>
-              <span class="rounded-full px-2.5 py-1 text-[11px] font-semibold ring-1 ring-inset" :class="statusClass(order.status)">{{ order.status }}</span>
-            </div>
-
-            <div class="my-4 flex-1 border-y border-slate-100 py-4">
-              <p class="text-[11px] font-bold uppercase tracking-wider text-slate-400">Items</p>
-              <p class="mt-1 text-sm leading-relaxed text-slate-700">{{ order.items }}</p>
-            </div>
-
-            <div class="flex items-center justify-between gap-3">
-              <span class="inline-flex items-center gap-1.5 text-xs font-medium" :class="order.elapsed >= 15 ? 'text-rose-600' : 'text-slate-500'">
-                <Clock3 :size="14" /> {{ order.elapsed }} min
+              <span class="shrink-0 rounded-full border px-2.5 py-0.5 text-[11px] font-extrabold" :class="order.pillClass">
+                {{ order.status }}
               </span>
-              <button
-                type="button"
-                :disabled="Boolean(updatingIds[order.numericId ?? order.id])"
-                class="btn-3d-primary inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold text-white"
-                @click="advanceOrder(order)"
+            </div>
+
+            <!-- Scannable Per-Dish Breakdown -->
+            <div class="flex-1 space-y-2.5 px-4 py-3.5">
+              <ul v-if="order.parsedItems.length" class="space-y-2">
+                <li
+                  v-for="item in order.parsedItems"
+                  :key="item.key"
+                  class="flex items-start gap-2.5 text-xs"
+                >
+                  <span class="inline-grid min-w-[26px] shrink-0 place-items-center rounded-lg border border-[#DFD7C1] bg-[#FAF7EE] px-1.5 py-0.5 font-extrabold text-[#1D4D3E] tabular-nums">
+                    {{ item.qty }}×
+                  </span>
+                  <div class="min-w-0 flex-1">
+                    <p class="font-bold leading-snug text-[#1D4D3E]">{{ item.name }}</p>
+                    <p v-if="item.note" class="mt-0.5 text-[11px] font-medium text-amber-800">Note: {{ item.note }}</p>
+                  </div>
+                </li>
+              </ul>
+
+              <div v-else class="flex items-center gap-2 rounded-xl border border-dashed border-[#DFD7C1] bg-[#FAF7EE]/60 px-3 py-3 text-xs text-[#6B7A72]">
+                <UtensilsCrossed :size="14" class="shrink-0" />
+                <span>No dishes recorded yet</span>
+              </div>
+
+              <div v-if="order.note" class="rounded-xl border border-[#F2C94C] bg-[#FDF5D7] px-3 py-2 text-[11px] font-semibold text-[#1D4D3E]">
+                Kitchen note: {{ order.note }}
+              </div>
+            </div>
+
+            <!-- Clear Footer Actions -->
+            <div class="flex items-center justify-between gap-2 border-t border-[#EDE7D4] bg-[#FAF7EE]/55 px-4 py-3">
+              <span
+                class="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 text-xs font-bold tabular-nums"
+                :class="order.elapsed >= 15 ? 'bg-rose-50 text-rose-700' : 'bg-[#EFEAD8] text-[#1D4D3E]'"
               >
-                {{
-                  updatingIds[order.numericId ?? order.id]
-                    ? 'Updating…'
-                    : order.status === 'Pending'
-                      ? 'Start Preparing'
-                      : order.status === 'In progress'
-                        ? 'Mark Ready'
-                        : 'Complete Order'
-                }}
-                <Check :size="13" />
-              </button>
+                <Clock3 :size="13" /> {{ formatDuration(order.elapsed) }}
+              </span>
+
+              <div class="flex items-center gap-2">
+                <RouterLink
+                  :to="`/admin/orders/${order.numericId}`"
+                  class="btn-3d-secondary !px-2.5 !py-1.5 text-[11px]"
+                >
+                  <Eye :size="13" /> View
+                </RouterLink>
+
+                <button
+                  type="button"
+                  :disabled="Boolean(updatingIds[order.numericId ?? order.id])"
+                  class="btn-3d-primary !px-3 !py-1.5 text-[11px]"
+                  @click="advanceOrder(order)"
+                >
+                  <span>{{ updatingIds[order.numericId ?? order.id] ? 'Saving…' : order.actionLabel }}</span>
+                  <Check :size="13" class="text-[#F2C94C]" />
+                </button>
+              </div>
             </div>
           </article>
-          <div v-if="!loading && !error && visibleOrders.length === 0" class="col-span-full rounded-xl border border-dashed border-slate-200 py-12 text-center text-sm text-slate-500">
-            No order tickets match this search.
+
+          <div
+            v-if="!loading && !error && visibleOrders.length === 0"
+            class="col-span-full rounded-2xl border border-dashed border-[#DFD7C1] bg-[#FAF7EE] py-12 text-center"
+          >
+            <p class="text-sm font-bold text-[#1D4D3E]">No matching order tickets</p>
+            <p class="mt-1 text-xs text-[#5A6B62]">Try clearing your station or status filter above.</p>
           </div>
         </div>
       </section>
