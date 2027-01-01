@@ -1,5 +1,22 @@
 const rawApiUrl = String(import.meta.env?.VITE_API_URL || '/api').trim().replace(/\/+$/, '')
-export const API_URL = rawApiUrl || '/api'
+const envApiUrl = rawApiUrl || '/api'
+
+function resolveApiUrl() {
+  if (typeof window === 'undefined') return envApiUrl
+  const { hostname, port } = window.location
+  const usesSameOriginProxy =
+    /\.(vercel\.app|netlify\.app|pages\.dev)$/i.test(hostname) || port === '4173'
+
+  if (
+    usesSameOriginProxy &&
+    /^https:\/\/ros-backend-agkp\.onrender\.com\/api$/i.test(envApiUrl)
+  ) {
+    return '/api'
+  }
+  return envApiUrl
+}
+
+export const API_URL = resolveApiUrl()
 
 export function buildQuery(params = {}) {
   const clean = Object.fromEntries(
