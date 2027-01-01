@@ -1,9 +1,9 @@
 import QRCode from 'qrcode'
 
 export const SEEDED_QR_TABLES = [
-  { id: 1, table_number: 'T1', name: 'Window Table', zone: 'Main Dining Room', capacity: 2, qr_token: 'ROS-T1-MAIN', status: 'available' },
-  { id: 2, table_number: 'T2', name: 'Center Booth', zone: 'Main Dining Room', capacity: 4, qr_token: 'ROS-T2-MAIN', status: 'available' },
-  { id: 3, table_number: 'T3', name: 'Oak Four-Top', zone: 'Main Dining Room', capacity: 4, qr_token: 'ROS-T3-MAIN', status: 'available' },
+  { id: 1, table_number: 'T1', name: 'Window Two-Top', zone: 'Main Dining Room', capacity: 2, qr_token: 'ROS-T01-MAIN', status: 'available' },
+  { id: 2, table_number: 'T2', name: 'Center Booth', zone: 'Main Dining Room', capacity: 4, qr_token: 'ROS-T02-MAIN', status: 'available' },
+  { id: 3, table_number: 'T3', name: 'Oak Four-Top', zone: 'Main Dining Room', capacity: 4, qr_token: 'ROS-T03-MAIN', status: 'available' },
 ]
 
 export function normalizeTableLabel(tableOrCode) {

@@ -394,6 +394,17 @@ async function selectTableToken(token, { updateQuery = true } = {}) {
     if (isRouteMissingError(err)) {
       return resolveFromSeededFallback(cleanToken, updateQuery)
     }
+    const aliasMatch = findSeededTable(cleanToken)
+    if (aliasMatch && aliasMatch.qr_token.toUpperCase() !== cleanToken.toUpperCase()) {
+      try {
+        const retryRes = await resolveTableQr(aliasMatch.qr_token)
+        publicRouteMissing.value = false
+        applyResolvedTable(retryRes.data, aliasMatch.qr_token, { updateQuery })
+        return true
+      } catch {
+        // Fall through to normal QR error handling
+      }
+    }
     qrError.value = err.message || 'Unrecognized table QR code.'
     return false
   } finally {
@@ -483,8 +494,12 @@ async function loadInitialData() {
       : typeof route.query.qr === 'string'
         ? route.query.qr
         : ''
-    const savedToken = sessionStorage.getItem(TABLE_STORAGE_KEY) || ''
-    const preferredToken = queryToken || savedToken || tables.value[0]?.qr_token || ''
+    const rawSavedToken = sessionStorage.getItem(TABLE_STORAGE_KEY) || ''
+    const savedToken = rawSavedToken === 'ROS-B01-BAR' ? '' : rawSavedToken
+    if (rawSavedToken === 'ROS-B01-BAR') {
+      sessionStorage.removeItem(TABLE_STORAGE_KEY)
+    }
+    const preferredToken = queryToken || savedToken || ''
 
     if (preferredToken) {
       await selectTableToken(preferredToken, { updateQuery: Boolean(queryToken) })
