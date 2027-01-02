@@ -149,7 +149,7 @@ onMounted(async () => {
                   v-model="baseOrigin"
                   type="url"
                   placeholder="http://192.168.1.4:5173"
-                  class="min-w-0 flex-1 rounded-full border border-[#DFD7C1] bg-white px-3.5 py-2 text-xs text-[#1D4D3E] focus:border-[#1D4D3E] focus:outline-none"
+                  class="min-w-0 flex-1 rounded-full border border-[#DFD7C1] bg-white px-3.5 py-2.5 text-base text-[#1D4D3E] focus:border-[#1D4D3E] focus:outline-none sm:py-2 sm:text-xs"
                 />
                 <button
                   type="button"

@@ -45,7 +45,7 @@ async function submit() {
       <AuthField v-model="email" label="Email" type="email" autocomplete="email" placeholder="name@ros.com" />
       <AuthField v-model="name" label="Full Name" autocomplete="name" placeholder="Juliette Karapetyan" />
       <label class="block text-xs font-bold text-[#1D4D3E]">Role
-        <select v-model="role" class="mt-1.5 w-full rounded-xl border border-[#DFD7C1] bg-white px-3.5 py-2.5 text-sm font-medium text-[#1D4D3E] shadow-2xs outline-none focus:border-[#1D4D3E] focus:ring-2 focus:ring-[#F2C94C]/55">
+        <select v-model="role" class="mt-1.5 w-full min-w-0 rounded-xl border border-[#DFD7C1] bg-white px-3.5 py-2.5 text-base font-medium text-[#1D4D3E] shadow-2xs outline-none focus:border-[#1D4D3E] focus:ring-2 focus:ring-[#F2C94C]/55 sm:text-sm">
           <option>Admin</option>
           <option>Cashier</option>
           <option>Waiter</option>
