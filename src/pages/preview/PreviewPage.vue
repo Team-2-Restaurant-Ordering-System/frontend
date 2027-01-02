@@ -116,20 +116,20 @@ onUnmounted(() => {
         </button>
       </div>
 
-      <form class="mb-6 flex w-full min-w-0 gap-2" @submit.prevent="loadOrder(orderNumberInput)">
+      <form class="mb-6 flex w-full min-w-0 flex-col gap-2 min-[360px]:flex-row" @submit.prevent="loadOrder(orderNumberInput)">
         <div class="relative min-w-0 flex-1">
-          <Search :size="16" class="absolute left-4 top-1/2 -translate-y-1/2 text-[#5E6E66]" />
+          <Search :size="16" class="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#5E6E66]" />
           <input
             v-model="orderNumberInput"
             type="text"
             placeholder="Order number (e.g. ORD-...)"
-            class="w-full min-w-0 rounded-full border border-[#DFD7C1] bg-[#FAF7EE] py-3 pl-10 pr-4 text-xs font-medium text-[#1D4D3E] placeholder:text-[#6B7A72] shadow-2xs focus:border-[#1D4D3E] focus:bg-white focus:outline-none"
+            class="w-full min-w-0 rounded-full border border-[#DFD7C1] bg-[#FAF7EE] py-2.5 pl-10 pr-4 text-base font-medium text-[#1D4D3E] placeholder:text-[#6B7A72] shadow-2xs focus:border-[#1D4D3E] focus:bg-white focus:outline-none sm:py-3 sm:text-xs"
           />
         </div>
         <button
           type="submit"
           :disabled="loading || !orderNumberInput.trim()"
-          class="shrink-0 rounded-full bg-[#1D4D3E] px-5 py-3 text-xs font-semibold text-[#FAF7EE] transition hover:bg-[#14372C] disabled:opacity-50"
+          class="shrink-0 rounded-full bg-[#1D4D3E] px-5 py-2.5 text-sm font-semibold text-[#FAF7EE] transition hover:bg-[#14372C] disabled:opacity-50 sm:py-3 sm:text-xs"
         >
           Track
         </button>

@@ -394,6 +394,17 @@ async function selectTableToken(token, { updateQuery = true } = {}) {
     if (isRouteMissingError(err)) {
       return resolveFromSeededFallback(cleanToken, updateQuery)
     }
+    const aliasMatch = findSeededTable(cleanToken)
+    if (aliasMatch && aliasMatch.qr_token.toUpperCase() !== cleanToken.toUpperCase()) {
+      try {
+        const retryRes = await resolveTableQr(aliasMatch.qr_token)
+        publicRouteMissing.value = false
+        applyResolvedTable(retryRes.data, aliasMatch.qr_token, { updateQuery })
+        return true
+      } catch {
+        // Fall through to normal QR error handling
+      }
+    }
     qrError.value = err.message || 'Unrecognized table QR code.'
     return false
   } finally {
@@ -483,8 +494,12 @@ async function loadInitialData() {
       : typeof route.query.qr === 'string'
         ? route.query.qr
         : ''
-    const savedToken = sessionStorage.getItem(TABLE_STORAGE_KEY) || ''
-    const preferredToken = queryToken || savedToken || tables.value[0]?.qr_token || ''
+    const rawSavedToken = sessionStorage.getItem(TABLE_STORAGE_KEY) || ''
+    const savedToken = rawSavedToken === 'ROS-B01-BAR' ? '' : rawSavedToken
+    if (rawSavedToken === 'ROS-B01-BAR') {
+      sessionStorage.removeItem(TABLE_STORAGE_KEY)
+    }
+    const preferredToken = queryToken || savedToken || ''
 
     if (preferredToken) {
       await selectTableToken(preferredToken, { updateQuery: Boolean(queryToken) })
@@ -653,13 +668,13 @@ function scrollToTop() {
             For Fresh Table Dining.
           </h1>
 
-          <div class="mt-4 flex h-11 w-full min-w-0 items-center overflow-hidden rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] pl-3.5 pr-1.5 shadow-2xs">
+          <div class="mt-4 flex h-12 w-full min-w-0 items-center overflow-hidden rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] pl-3.5 pr-1.5 shadow-2xs transition focus-within:border-[#1D4D3E] focus-within:bg-white focus-within:ring-2 focus-within:ring-[#F2C94C]/40">
             <Search :size="16" class="shrink-0 text-[#5A6B62]" />
             <input
               v-model="searchQuery"
               type="search"
               placeholder="Search food, drinks, desserts..."
-              class="w-0 min-w-0 flex-1 bg-transparent pl-2.5 pr-2 text-xs font-medium text-[#1D4D3E] placeholder:text-[#7A8880] focus:outline-none"
+              class="h-full w-full min-w-0 flex-1 bg-transparent pl-2.5 pr-2 text-base font-medium text-[#1D4D3E] placeholder:text-[#7A8880] focus:outline-none md:text-xs"
             />
             <button
               type="button"
@@ -1397,7 +1412,7 @@ function scrollToTop() {
         </div>
 
         <!-- Curved Warm Ivory Detail Sheet -->
-        <div class="relative z-10 -mt-6 flex-1 space-y-5 overflow-y-auto rounded-t-[32px] bg-[#FAF7EE] px-5 pb-6 pt-3 shadow-[0_-12px_28px_rgba(29,77,62,0.1)]">
+        <div class="relative z-10 -mt-6 min-h-0 flex-1 space-y-5 overflow-y-auto rounded-t-[32px] bg-[#FAF7EE] px-5 pb-6 pt-3 shadow-[0_-12px_28px_rgba(29,77,62,0.1)]">
           <div class="mx-auto h-1 w-10 rounded-full bg-slate-200"></div>
 
           <div class="flex items-start justify-between gap-3">
@@ -1446,7 +1461,7 @@ function scrollToTop() {
             </div>
             <div class="rounded-2xl border border-emerald-100/90 bg-[#F4F9F6] px-2.5 py-2.5 text-center">
               <p class="text-[10px] font-semibold uppercase tracking-wider text-slate-400">Table</p>
-              <p class="mt-1 truncate text-xs font-bold text-emerald-800">{{ activeTable?.table_number || 'Select QR' }}</p>
+              <p class="mt-1 truncate text-xs font-bold text-emerald-800">{{ activeTableLabel || 'Scan Table' }}</p>
             </div>
           </div>
 
@@ -1533,7 +1548,7 @@ function scrollToTop() {
               type="text"
               maxlength="200"
               placeholder="Write kitchen or allergy notes..."
-              class="mt-2.5 w-full rounded-2xl border border-slate-200/80 bg-slate-50/80 px-4 py-3 text-xs font-medium text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none"
+              class="mt-2.5 w-full min-w-0 rounded-2xl border border-slate-200/80 bg-slate-50/80 px-4 py-3 text-base font-medium text-slate-900 placeholder:text-slate-400 focus:border-emerald-700 focus:bg-white focus:outline-none sm:text-xs"
             />
           </div>
         </div>
@@ -1592,7 +1607,7 @@ function scrollToTop() {
           <div class="size-10 shrink-0"></div>
         </div>
 
-        <div class="flex-1 overflow-y-auto px-5 pb-4">
+        <div class="min-h-0 flex-1 overflow-y-auto px-4 pb-4 sm:px-5">
           <div v-if="!cart.length" class="rounded-[26px] border border-slate-200/70 bg-white py-16 text-center">
             <div class="mx-auto mb-3 grid size-14 place-items-center rounded-full bg-emerald-50 text-emerald-800">
               <ShoppingBag :size="24" />
@@ -1676,36 +1691,36 @@ function scrollToTop() {
             </button>
 
             <div class="mt-4 space-y-3 rounded-2xl border border-slate-200/70 bg-white p-4">
-              <div class="grid grid-cols-3 gap-2">
-                <label class="col-span-2 block text-[11px] font-semibold text-slate-500">
+              <div class="grid grid-cols-1 gap-3 min-[380px]:grid-cols-3 min-[380px]:gap-2.5">
+                <label class="block min-w-0 text-[11px] font-semibold text-slate-500 min-[380px]:col-span-2">
                   Guest Name (Optional)
                   <input
                     v-model="guestName"
                     type="text"
                     maxlength="80"
                     placeholder="Your name"
-                    class="mt-1 w-full rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
+                    class="mt-1 w-full min-w-0 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none sm:py-2 sm:text-xs"
                   />
                 </label>
-                <label class="block text-[11px] font-semibold text-slate-500">
+                <label class="block min-w-0 text-[11px] font-semibold text-slate-500">
                   Guests
                   <input
                     v-model.number="guestCount"
                     type="number"
                     min="1"
                     :max="activeTable?.capacity || 20"
-                    class="mt-1 w-full rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
+                    class="mt-1 w-full min-w-0 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none sm:py-2 sm:text-xs"
                   />
                 </label>
               </div>
-              <label class="block text-[11px] font-semibold text-slate-500">
+              <label class="block min-w-0 text-[11px] font-semibold text-slate-500">
                 Order Note
                 <input
                   v-model="orderNote"
                   type="text"
                   maxlength="300"
                   placeholder="Allergies or table requests..."
-                  class="mt-1 w-full rounded-xl border border-slate-200/80 bg-slate-50 px-3 py-2 text-xs text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none"
+                  class="mt-1 w-full min-w-0 rounded-xl border border-slate-200/80 bg-slate-50 px-3.5 py-2.5 text-base text-slate-900 focus:border-emerald-700 focus:bg-white focus:outline-none sm:py-2 sm:text-xs"
                 />
               </label>
             </div>

@@ -60,6 +60,9 @@
   html {
     font-size: 16px;
     background-color: #EFEAD8;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: manipulation;
   }
 
   body {
@@ -160,4 +163,25 @@
 
 .scrollbar-none::-webkit-scrollbar {
   display: none;
+}
+
+/* Prevent iOS/Android auto-zoom on focus (<16px) and horizontal overflow on phones & touch screens */
+@media (max-width: 767px), (hover: none) and (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"]),
+  select,
+  textarea {
+    font-size: 16px;
+    max-width: 100%;
+    min-width: 0;
+  }
+}
+
+input[type="search"] {
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+input[type="search"]::-webkit-search-decoration,
+input[type="search"]::-webkit-search-cancel-button {
+  -webkit-appearance: none;
 }
