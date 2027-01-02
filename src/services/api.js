@@ -4,11 +4,12 @@ const envApiUrl = rawApiUrl || '/api'
 function resolveApiUrl() {
   if (typeof window === 'undefined') return envApiUrl
   const { hostname, port } = window.location
-  const usesSameOriginProxy =
-    /\.(vercel\.app|netlify\.app|pages\.dev)$/i.test(hostname) || port === '4173'
+  const isViteServer = Boolean(import.meta.env?.DEV) || port === '4173'
+  const usesHostedProxy =
+    /\.(vercel\.app|netlify\.app|pages\.dev)$/i.test(hostname)
 
   if (
-    usesSameOriginProxy &&
+    (isViteServer || usesHostedProxy) &&
     /^https:\/\/ros-backend-agkp\.onrender\.com\/api$/i.test(envApiUrl)
   ) {
     return '/api'

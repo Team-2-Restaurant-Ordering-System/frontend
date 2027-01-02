@@ -16,6 +16,10 @@ import {
 const props = defineProps({
   profile: { type: Object, required: true },
   changed: { type: Boolean, required: true },
+  saving: { type: Boolean, default: false },
+  saved: { type: Boolean, default: false },
+  error: { type: String, default: '' },
+  onChangePassword: { type: Function, default: null },
 })
 const emit = defineEmits(['update:profile', 'save'])
 
@@ -43,25 +47,42 @@ const passwordForm = ref({
 })
 const passwordError = ref('')
 
+const changingPassword = ref(false)
+
 function update(field, value) {
   emit('update:profile', { ...props.profile, [field]: value })
 }
 
-function submitPassword() {
+async function submitPassword() {
   passwordError.value = ''
+  passwordSaved.value = false
   if (!passwordForm.value.current || !passwordForm.value.next) {
     passwordError.value = 'Please enter your current and new password.'
+    return
+  }
+  if (passwordForm.value.next.length < 8) {
+    passwordError.value = 'New password must be at least 8 characters.'
     return
   }
   if (passwordForm.value.next !== passwordForm.value.confirm) {
     passwordError.value = 'New passwords do not match.'
     return
   }
-  passwordForm.value = { current: '', next: '', confirm: '' }
-  passwordSaved.value = true
-  setTimeout(() => {
-    passwordSaved.value = false
-  }, 2500)
+  changingPassword.value = true
+  try {
+    if (props.onChangePassword) {
+      await props.onChangePassword(passwordForm.value.current, passwordForm.value.next)
+    }
+    passwordForm.value = { current: '', next: '', confirm: '' }
+    passwordSaved.value = true
+    setTimeout(() => {
+      passwordSaved.value = false
+    }, 2500)
+  } catch (err) {
+    passwordError.value = err.message || 'Unable to update password.'
+  } finally {
+    changingPassword.value = false
+  }
 }
 </script>
 
@@ -161,17 +182,22 @@ function submitPassword() {
             </label>
           </div>
 
+          <p v-if="error" role="alert" class="mb-4 rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+            {{ error }}
+          </p>
+
           <div class="mt-6 flex items-center justify-between border-t border-slate-100 pt-4">
-            <p v-if="!changed" class="text-xs text-slate-400">Your profile is up to date.</p>
+            <p v-if="saved" class="text-xs font-semibold text-emerald-700">Profile saved to your account.</p>
+            <p v-else-if="!changed" class="text-xs text-slate-400">Your profile is up to date.</p>
             <p v-else class="text-xs font-medium text-amber-700">You have unsaved changes.</p>
 
             <button
               type="submit"
               class="btn-3d-primary"
-              :disabled="!changed"
+              :disabled="!changed || saving"
             >
               <Save :size="14" />
-              Save Profile
+              {{ saving ? 'Saving...' : 'Save Profile' }}
             </button>
           </div>
         </form>
@@ -229,8 +255,9 @@ function submitPassword() {
             <button
               type="submit"
               class="btn-3d-secondary"
+              :disabled="changingPassword"
             >
-              Change Password
+              {{ changingPassword ? 'Updating...' : 'Change Password' }}
             </button>
           </div>
         </form>

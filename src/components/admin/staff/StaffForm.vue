@@ -2,8 +2,6 @@
 import { computed } from 'vue'
 import { X } from '@lucide/vue'
 
-const STAFF_ROLE_NAMES = new Set(['waiter', 'kitchen', 'cashier', 'bar'])
-
 const props = defineProps({
   modelValue: { type: Object, required: true },
   roles: { type: Array, required: true },
@@ -11,12 +9,7 @@ const props = defineProps({
 })
 const emit = defineEmits(['update:modelValue', 'submit', 'cancel'])
 
-const assignableRoles = computed(() => {
-  const filtered = props.roles.filter((r) =>
-    STAFF_ROLE_NAMES.has(String(r.name || '').toLowerCase()),
-  )
-  return filtered.length ? filtered : props.roles
-})
+const assignableRoles = computed(() => props.roles)
 
 function update(field, value) {
   emit('update:modelValue', { ...props.modelValue, [field]: value })

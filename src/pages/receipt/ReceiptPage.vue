@@ -49,7 +49,7 @@ const printReceipt = () => window.print()
           <div v-if="bill.discount > 0" class="flex justify-between">
             <span>Discount ({{ bill.discountPercent }}%)</span><span>-{{ money(bill.discount) }}</span>
           </div>
-          <div class="flex justify-between"><span>Tax ({{ Math.round(TAX_RATE * 100) }}%)</span><span>{{ money(bill.tax) }}</span></div>
+          <div class="flex justify-between"><span>Tax ({{ bill.taxRate ?? Math.round(TAX_RATE * 10000) / 100 }}%)</span><span>{{ money(bill.tax) }}</span></div>
           <div class="flex justify-between text-base font-bold border-t border-dashed border-slate-300 pt-2">
             <span>Total</span><span>{{ money(bill.total) }}</span>
           </div>

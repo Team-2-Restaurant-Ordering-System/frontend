@@ -4,6 +4,7 @@ import { RouterLink } from 'vue-router'
 import { CheckCircle2, ChefHat, Save, UserRound } from '@lucide/vue'
 import KitchenRoleLayout from './KitchenRoleLayout.vue'
 import { useAuth } from '../../composables/useAuth.js'
+import { useSettings } from '../../composables/useSettings.js'
 
 const storageKey = 'culinaryos.kitchen.profile'
 const emptyDefaults = {
@@ -19,6 +20,7 @@ const saved = ref(false)
 const loadError = ref('')
 const saveError = ref('')
 const { user, roleName, fetchUser } = useAuth()
+const { restaurantName } = useSettings()
 
 const displayRole = computed(() => {
   const r = roleName.value || 'kitchen'
@@ -136,7 +138,7 @@ onMounted(async () => {
           <p class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Kitchen role</p>
           <div class="mt-3 flex items-center gap-3">
             <span class="grid size-11 place-items-center rounded-xl bg-emerald-50 text-emerald-800"><ChefHat :size="21" /></span>
-            <div><h2 class="text-sm font-bold text-slate-900">{{ displayRole }}</h2><p class="mt-1 text-[10px] text-slate-500">RestaurantOS · Kitchen Operations</p></div>
+            <div><h2 class="text-sm font-bold text-slate-900">{{ displayRole }}</h2><p class="mt-1 text-[10px] text-slate-500">{{ restaurantName }} · Kitchen Operations</p></div>
           </div>
           <div class="mt-4 border-t border-slate-100 pt-3 text-[10px] text-slate-500">Account access is managed by your restaurant administrator.</div>
         </section>

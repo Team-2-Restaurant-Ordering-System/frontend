@@ -1,9 +1,12 @@
 <script setup>
 import { ArrowLeft, ChefHat, Sparkles } from '@lucide/vue'
 import BrandLogo from '../BrandLogo.vue'
+import { useSettings } from '../../composables/useSettings.js'
 import steakHeroImg from '../../assets/menu/steak.png'
 import pastaHeroImg from '../../assets/menu/pasta.png'
 import saladHeroImg from '../../assets/menu/salad.png'
+
+const { restaurantName } = useSettings()
 
 defineProps({
   badge: { type: String, required: true },
@@ -127,7 +130,7 @@ defineProps({
         </div>
 
         <p class="text-center text-[11px] font-medium text-[#6B7A72]">
-          Tifto · Floor, Kitchen, Cashier &amp; Admin Portal
+          {{ restaurantName }} · Floor, Kitchen, Cashier &amp; Admin Portal
         </p>
       </section>
     </div>

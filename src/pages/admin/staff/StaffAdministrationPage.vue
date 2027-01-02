@@ -14,12 +14,16 @@ import { useRoles } from '../../../composables/useRoles'
 import { useNotifications } from '../../../composables/useNotifications'
 import { useProfile } from '../../../composables/useProfile'
 import { useReports } from '../../../composables/useReports'
+import { useAuth } from '../../../composables/useAuth'
+import { useSettings } from '../../../composables/useSettings'
 
 const route = useRoute()
 const router = useRouter()
+const { user: currentAuthUser } = useAuth()
+const { restaurantName } = useSettings()
 const validTabs = ['staff', 'roles', 'reports', 'audit', 'notifications', 'profile']
 const pageMeta = {
-  staff: { eyebrow: 'People & Access', title: 'Staff Management' },
+  staff: { eyebrow: 'People & Access', title: 'Staff & User Management' },
   roles: { eyebrow: 'People & Access', title: 'Roles & Permissions' },
   reports: { eyebrow: 'People & Access', title: 'Staff Reports' },
   audit: { eyebrow: 'People & Access', title: 'Audit Logs' },
@@ -37,11 +41,22 @@ const {
   markAllRead,
   markRead,
 } = useNotifications()
-const { profile, profileChanged, saveProfile } = useProfile((savedProfile) => {
+const {
+  profile,
+  profileChanged,
+  savingProfile,
+  profileError,
+  profileSaved,
+  saveProfile,
+  changePassword,
+} = useProfile((savedProfile) => {
   addAuditEvent({ actor: savedProfile.name, action: 'Updated admin profile', target: savedProfile.email, category: 'Profile' })
 })
-const { staff, search, statusFilter, filteredStaff, activeStaffCount, error: staffError, addStaff, updateStaff, deleteStaff, toggleStaffStatus } = useStaff()
-const { roles, permissionNames, togglePermission } = useRoles((role, permission, granted) => {
+const { staff, search, roleFilter, statusFilter, filteredStaff, activeStaffCount, error: staffError, addStaff, updateStaff, deleteStaff, resetAdmins, toggleStaffStatus } = useStaff()
+if (route.query.role) {
+  roleFilter.value = String(route.query.role)
+}
+const { roles, permissionNames, error: roleError, loadRoles, createRole, updateRole, deleteRole, togglePermission } = useRoles((role, permission, granted) => {
   addAuditEvent({
     actor: profile.value.name,
     action: `${granted ? 'Granted' : 'Removed'} ${permission.toLowerCase()} permission`,
@@ -62,8 +77,11 @@ const editingMemberId = ref(null)
 const editForm = ref({ name: '', email: '', role: 'waiter', department: 'Floor', status: 'Active' })
 const confirmDialog = ref(null)
 
-watch(() => route.query.tab, (tab) => {
+watch([() => route.query.tab, () => route.query.role], ([tab, role]) => {
   activeTab.value = validTabs.includes(tab) ? tab : 'staff'
+  if (role) {
+    roleFilter.value = String(role)
+  }
 })
 
 async function submitNewStaff() {
@@ -79,6 +97,7 @@ async function submitNewStaff() {
   staffForm.value = { name: '', email: '', password: '', role: 'waiter', department: 'Floor' }
   formError.value = ''
   showAddForm.value = false
+  loadRoles()
 }
 
 function openEditForm(member) {
@@ -89,6 +108,7 @@ function openEditForm(member) {
     role: member.role,
     department: member.department,
     status: member.status,
+    password: '',
   }
   editFormError.value = ''
   showEditForm.value = true
@@ -106,8 +126,9 @@ async function saveEditedStaff() {
     editFormError.value = result.error
     return
   }
-  addAuditEvent({ actor: profile.value.name, action: 'Updated a staff member', target: result.member.name, category: 'Staff' })
+  addAuditEvent({ actor: profile.value.name, action: 'Updated a user account', target: result.member.name, category: 'Staff' })
   closeEditForm()
+  loadRoles()
 }
 
 function askConfirm({ title, message, confirmLabel = 'Confirm', tone = 'emerald', action }) {
@@ -122,15 +143,16 @@ async function runConfirmedAction() {
 
 function requestDeleteStaff(member) {
   askConfirm({
-    title: 'Delete staff member?',
-    message: `Delete ${member.name}'s staff account? This action cannot be undone.`,
-    confirmLabel: 'Delete staff',
+    title: 'Delete user account?',
+    message: `Delete ${member.name}'s account (${member.email})? This action cannot be undone.`,
+    confirmLabel: 'Delete account',
     tone: 'rose',
     action: async () => {
       const removed = await deleteStaff(member.id)
       if (!removed) return
-      addAuditEvent({ actor: profile.value.name, action: 'Deleted a staff member', target: member.name, category: 'Staff' })
-      addNotification({ title: 'Staff member deleted', body: `${member.name} was removed from the team.`, kind: 'Staff' })
+      addAuditEvent({ actor: profile.value.name, action: 'Deleted a user account', target: member.name, category: 'Staff' })
+      addNotification({ title: 'User account deleted', body: `${member.name} was removed.`, kind: 'Staff' })
+      loadRoles()
     },
   })
 }
@@ -138,19 +160,78 @@ function requestDeleteStaff(member) {
 function requestStatusChange(member) {
   const nextStatus = member.status === 'Active' ? 'Inactive' : 'Active'
   askConfirm({
-    title: nextStatus === 'Active' ? 'Activate staff account?' : 'Deactivate staff account?',
+    title: nextStatus === 'Active' ? 'Activate user account?' : 'Deactivate user account?',
     message: `${nextStatus === 'Active' ? 'Restore' : 'Remove'} access for ${member.name}?`,
     confirmLabel: nextStatus === 'Active' ? 'Activate' : 'Deactivate',
     tone: nextStatus === 'Active' ? 'emerald' : 'amber',
     action: async () => {
       const status = await toggleStaffStatus(member)
-      addAuditEvent({ actor: profile.value.name, action: `${status === 'Active' ? 'Activated' : 'Deactivated'} a staff account`, target: member.name, category: 'Staff' })
+      addAuditEvent({ actor: profile.value.name, action: `${status === 'Active' ? 'Activated' : 'Deactivated'} a user account`, target: member.name, category: 'Staff' })
     },
   })
 }
 
 function changePermission(role, permission) {
   togglePermission(role, permission)
+}
+
+async function handleCreateRole({ name, description, onDone }) {
+  const res = await createRole({ name, description })
+  if (res.error) {
+    roleError.value = res.error
+    return
+  }
+  addAuditEvent({ actor: profile.value.name, action: 'Created a role', target: res.role.name, category: 'Permissions' })
+  onDone?.()
+}
+
+async function handleUpdateRole({ id, name, description, onDone }) {
+  const res = await updateRole(id, { name, description })
+  if (res.error) {
+    roleError.value = res.error
+    return
+  }
+  addAuditEvent({ actor: profile.value.name, action: 'Updated a role', target: res.role.name, category: 'Permissions' })
+  onDone?.()
+}
+
+function requestDeleteRole(role) {
+  askConfirm({
+    title: 'Delete role?',
+    message: `Delete the "${role.name}" role? This action cannot be undone.`,
+    confirmLabel: 'Delete role',
+    tone: 'rose',
+    action: async () => {
+      const deleted = await deleteRole(role.id)
+      if (!deleted) return
+      addAuditEvent({ actor: profile.value.name, action: 'Deleted a role', target: role.name, category: 'Permissions' })
+    },
+  })
+}
+
+function requestResetAdmins(role) {
+  askConfirm({
+    title: 'Reset extra admin accounts?',
+    message: `Remove ${Math.max(0, Number(role?.members || 1) - 1)} extra admin test account(s) and keep only your active session & admin@ros.com? This action cannot be undone.`,
+    confirmLabel: 'Reset to primary admin',
+    tone: 'amber',
+    action: async () => {
+      const res = await resetAdmins()
+      if (!res) return
+      await loadRoles()
+      addAuditEvent({
+        actor: profile.value.name,
+        action: 'Reset extra admin accounts',
+        target: `${res.deleted_count ?? 0} removed`,
+        category: 'Staff',
+      })
+      addNotification({
+        title: 'Admin accounts cleaned',
+        body: res.message || 'Extra admin accounts were removed.',
+        kind: 'Staff',
+      })
+    },
+  })
 }
 
 function downloadReport(period) {
@@ -191,12 +272,15 @@ function downloadReport(period) {
       :total-staff="staff.length"
       :active-staff-count="activeStaffCount"
       :roles="roles"
+      :current-user-id="currentAuthUser?.id"
       :search="search"
+      :role-filter="roleFilter"
       :status-filter="statusFilter"
       :show-add-form="showAddForm"
       :staff-form="staffForm"
       :form-error="formError"
       @update:search="search = $event"
+      @update:role-filter="roleFilter = $event"
       @update:status-filter="statusFilter = $event"
       @update:staff-form="staffForm = $event"
       @toggle-add="showAddForm = !showAddForm; formError = ''"
@@ -206,15 +290,35 @@ function downloadReport(period) {
       @status-change="requestStatusChange"
       @delete="requestDeleteStaff"
     />
-    <RolesTab v-else-if="activeTab === 'roles'" :roles="roles" :permission-names="permissionNames" @toggle-permission="changePermission" />
+    <RolesTab
+      v-else-if="activeTab === 'roles'"
+      :roles="roles"
+      :permission-names="permissionNames"
+      :error="roleError"
+      @toggle-permission="changePermission"
+      @create-role="handleCreateRole"
+      @update-role="handleUpdateRole"
+      @delete-role="requestDeleteRole"
+      @reset-admins="requestResetAdmins"
+    />
     <ReportsTab v-else-if="activeTab === 'reports'" :staff="staff" :active-staff-count="activeStaffCount" :roles="roles" :reports="reports" @export="downloadReport" />
     <AuditTab v-else-if="activeTab === 'audit'" :events="auditEvents" />
     <NotificationsTab v-else-if="activeTab === 'notifications'" :notifications="notifications" :unread-count="unreadCount" @mark-all-read="markAllRead" @mark-read="markRead" />
-    <ProfileTab v-else :profile="profile" :changed="profileChanged" @update:profile="profile = $event" @save="saveProfile" />
+    <ProfileTab
+      v-else
+      :profile="profile"
+      :changed="profileChanged"
+      :saving="savingProfile"
+      :saved="profileSaved"
+      :error="profileError"
+      :on-change-password="changePassword"
+      @update:profile="profile = $event"
+      @save="saveProfile"
+    />
 
     <EditStaffModal v-if="showEditForm" v-model="editForm" :roles="roles" :error="editFormError" @save="saveEditedStaff" @close="closeEditForm" />
     <ConfirmDialog v-if="confirmDialog" :dialog="confirmDialog" @confirm="runConfirmedAction" @cancel="confirmDialog = null" />
 
-    <footer class="mt-8 flex items-center justify-between border-t border-slate-200 pt-4 text-[10px] text-slate-400"><span>Staff & Administration · RestaurantOS</span><span>Changes are recorded in the audit log</span></footer>
+    <footer class="mt-8 flex items-center justify-between border-t border-slate-200 pt-4 text-[10px] text-slate-400"><span>Staff &amp; Administration · {{ restaurantName }}</span><span>Changes are recorded in the audit log</span></footer>
   </div>
 </template>

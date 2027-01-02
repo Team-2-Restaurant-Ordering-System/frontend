@@ -1,21 +1,24 @@
-import { reactive, ref } from 'vue'
+import { computed, reactive, ref } from 'vue'
 import { fetchCategories } from '../services/category.js'
 import { fetchMenuItems } from '../services/menuItem.js'
 import { createOrder } from '../services/order.js'
 import { createPayment, updatePaymentStatus } from '../services/payment.js'
+import { formatMoney } from '../utils/format.js'
+import { getCurrentSettings } from './useSettings.js'
 
-export const RESTAURANT_NAME = 'RestaurantOS'
-export const TAX_RATE = 0
+export const RESTAURANT_NAME = computed(() => getCurrentSettings().restaurantName)
+export const TAX_RATE = computed(() => Number(getCurrentSettings().taxRate || 0) / 100)
 
-export const money = (n) => `$${Number(n || 0).toFixed(2)}`
+export const money = (n) => formatMoney(n)
 
 export function calcTotals(lines, discountPercent = 0) {
   const subtotal = lines.reduce((s, l) => s + Number(l.price || 0) * Number(l.qty || 0), 0)
   const pct = Math.min(Math.max(Number(discountPercent) || 0, 0), 100)
   const discount = subtotal * (pct / 100)
-  const tax = (subtotal - discount) * TAX_RATE
+  const ratePct = Number(getCurrentSettings().taxRate || 0)
+  const tax = (subtotal - discount) * (ratePct / 100)
   const total = subtotal - discount + tax
-  return { subtotal, discount, tax, total }
+  return { subtotal, discount, taxRate: ratePct, tax, total }
 }
 
 const state = reactive({
@@ -120,7 +123,7 @@ async function payBill(id, { method, tendered }) {
       if (orderId) {
         const payRes = await createPayment({
           order_id: orderId,
-          amount: Number(b.total),
+          amount: Number((b.subtotal - b.discount).toFixed(2)),
           payment_method: ['cash', 'card', 'qr', 'bank_transfer'].includes(method) ? method : 'cash',
         })
         const payId = payRes?.data?.id

@@ -1,4 +1,4 @@
-import { API_URL } from './api.js'
+import { api, API_URL } from './api.js'
 
 async function post(path, body) {
   const res = await fetch(`${API_URL}${path}`, {
@@ -14,3 +14,6 @@ async function post(path, body) {
 export const login = (email, password) => post('/login', { email, password })
 export const register = (user) => post('/auth/register', user)
 export const resetPassword = (email, password) => post('/auth/reset-password', { email, password })
+export const updateOwnProfile = (payload) => api.put('/user/profile', payload)
+export const updateOwnPassword = (payload) => api.put('/user/password', payload)
+export const deleteOwnAccount = (password) => api.delete('/user', { body: { password } })

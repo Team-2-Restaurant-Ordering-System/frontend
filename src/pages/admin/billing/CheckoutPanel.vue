@@ -24,6 +24,7 @@ import AddItemModal from './AddItemModal.vue'
 import { useBillingStore } from '../../../composables/useBillingStore'
 import { useAuth } from '../../../composables/useAuth'
 import { useNow } from '../../../composables/useNow'
+import { useSettings } from '../../../composables/useSettings'
 import { useToast } from '../../../composables/useToast'
 import { formatDuration, formatMoney, formatTime, round2 } from '../../../utils/format'
 
@@ -32,6 +33,7 @@ const props = defineProps({ session: { type: Object, required: true } })
 const router = useRouter()
 const store = useBillingStore()
 const { hasAnyPermission } = useAuth()
+const { taxRatePercent, defaultTipPercent } = useSettings()
 const toast = useToast()
 const now = useNow()
 
@@ -65,7 +67,11 @@ function toggleLine(i) {
 }
 
 // ---- tip ----
-const tipChoice = ref(0) // 0 | 15 | 18 | 20 | 'custom'
+const tipChoices = computed(() => {
+  const presetSet = new Set([0, 15, defaultTipPercent.value, 20].filter((v) => Number.isFinite(v) && v >= 0 && v <= 50))
+  return [...Array.from(presetSet).sort((a, b) => a - b), 'custom']
+})
+const tipChoice = ref(0) // 0 | preset% | 'custom'
 const customTip = ref('')
 const tip = computed(() =>
   tipChoice.value === 'custom'
@@ -413,7 +419,7 @@ const input = 'w-full rounded-xl border border-[#DFD7C1] bg-white px-3.5 py-2.5 
           <dl class="space-y-1.5 text-xs text-[#5A6B62]">
             <div class="flex justify-between"><dt>Subtotal</dt><dd class="font-semibold text-[#1D4D3E] tabular-nums">{{ formatMoney(totals.subtotal) }}</dd></div>
             <div v-if="totals.discount" class="flex justify-between"><dt>Discount ({{ s.discountPercent }}%)</dt><dd class="font-semibold text-rose-600 tabular-nums">-{{ formatMoney(totals.discount) }}</dd></div>
-            <div class="flex justify-between"><dt>Tax &amp; Service</dt><dd class="font-semibold text-[#1D4D3E] tabular-nums">{{ formatMoney(totals.fees) }}</dd></div>
+            <div class="flex justify-between"><dt>Est. Tax ({{ taxRatePercent }}%)</dt><dd class="font-semibold text-[#1D4D3E] tabular-nums">{{ formatMoney(totals.tax) }}</dd></div>
             <div v-if="paid > 0" class="flex justify-between"><dt>Paid So Far</dt><dd class="font-semibold text-[#1D4D3E] tabular-nums">-{{ formatMoney(paid) }}</dd></div>
           </dl>
 
@@ -435,7 +441,7 @@ const input = 'w-full rounded-xl border border-[#DFD7C1] bg-white px-3.5 py-2.5 
           </div>
           <div class="mt-2 grid grid-cols-5 gap-1.5">
             <button
-              v-for="t in [0, 15, 18, 20, 'custom']"
+              v-for="t in tipChoices"
               :key="t"
               type="button"
               class="rounded-lg border py-2 text-[11px] font-bold transition"

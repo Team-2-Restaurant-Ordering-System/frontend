@@ -5,10 +5,12 @@ import { LogIn, ShieldCheck } from '@lucide/vue'
 import AuthLayout from '../../components/auth/AuthLayout.vue'
 import AuthField from '../../components/auth/AuthField.vue'
 import { useAuth } from '../../composables/useAuth'
+import { useSettings } from '../../composables/useSettings'
 import { login } from '../../services/authService'
 
 const router = useRouter()
 const { setSession, fetchUser, defaultRouteForRole } = useAuth()
+const { restaurantName } = useSettings()
 const email = ref('')
 const password = ref('')
 const error = ref('')
@@ -51,7 +53,7 @@ async function submit() {
 <template>
   <AuthLayout
     badge="Staff & Admin Portal"
-    heading="Welcome back to Tifto"
+    :heading="`Welcome back to ${restaurantName}`"
     description="Sign in with your staff account to manage tables, kitchen tickets, payments, or operations."
     :steps="['Enter your work email', 'Verify your password', 'Open your role workspace']"
   >

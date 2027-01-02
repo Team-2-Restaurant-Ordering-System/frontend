@@ -47,6 +47,7 @@ import {
 } from '../../utils/qrCode.js'
 import BrandLogo from '../../components/BrandLogo.vue'
 import { useAuth } from '../../composables/useAuth.js'
+import { useSettings } from '../../composables/useSettings.js'
 
 const LAST_ORDER_KEY = 'ros.qr.lastOrder'
 const CART_STORAGE_KEY = 'ros.qr.cart'
@@ -108,6 +109,7 @@ const toastMessage = ref('')
 let toastTimer = null
 
 const { isAuthenticated, roleName, defaultRouteForRole } = useAuth()
+const { restaurantName } = useSettings()
 const isStaffLoggedIn = computed(
   () => isAuthenticated.value && Boolean(roleName.value) && roleName.value !== 'customer'
 )
@@ -1261,7 +1263,7 @@ function scrollToTop() {
         </div>
 
         <div class="mt-8 flex flex-col items-start justify-between gap-3 border-t border-white/15 pt-5 text-[11px] text-[#EFEAD8]/75 sm:flex-row sm:items-center">
-          <p>&copy; {{ currentYear }} Tifto · Contactless QR Dine-In</p>
+          <p>&copy; {{ currentYear }} {{ restaurantName }} · Contactless QR Dine-In</p>
           <button
             type="button"
             class="inline-flex items-center gap-1 rounded-full bg-[#F2C94C] px-3.5 py-1 text-[11px] font-bold text-[#1D4D3E] transition hover:bg-[#eab92e]"

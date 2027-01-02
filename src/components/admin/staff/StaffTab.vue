@@ -8,7 +8,9 @@ defineProps({
   totalStaff: { type: Number, required: true },
   activeStaffCount: { type: Number, required: true },
   roles: { type: Array, required: true },
+  currentUserId: { type: [Number, String], default: null },
   search: { type: String, required: true },
+  roleFilter: { type: String, default: 'All roles' },
   statusFilter: { type: String, required: true },
   showAddForm: { type: Boolean, required: true },
   staffForm: { type: Object, required: true },
@@ -17,6 +19,7 @@ defineProps({
 
 const emit = defineEmits([
   'update:search',
+  'update:roleFilter',
   'update:statusFilter',
   'update:staffForm',
   'toggle-add',
@@ -93,9 +96,13 @@ const emit = defineEmits([
     <StaffTable
       :staff="staff"
       :total="totalStaff"
+      :roles="roles"
+      :current-user-id="currentUserId"
       :search="search"
+      :role-filter="roleFilter"
       :status-filter="statusFilter"
       @update:search="emit('update:search', $event)"
+      @update:role-filter="emit('update:roleFilter', $event)"
       @update:status-filter="emit('update:statusFilter', $event)"
       @edit="emit('edit', $event)"
       @status-change="emit('status-change', $event)"

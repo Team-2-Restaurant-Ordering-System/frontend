@@ -1,6 +1,7 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import AdminLayout from '../../layouts/AdminLayout.vue'
+import { useSettings } from '../../composables/useSettings'
 import {
   Bell,
   Building2,
@@ -11,26 +12,57 @@ import {
   Save
 } from '@lucide/vue'
 
-const savedToast = ref(false)
+const {
+  settings: liveSettings,
+  loading,
+  saving,
+  error: settingsError,
+  loadSettings,
+  saveSettings: persistSettings,
+} = useSettings()
 
-const settings = ref({
-  restaurantName: 'RestaurantOS Flagship',
-  branchCode: 'MAIN-01',
-  timezone: 'Asia/Bangkok (GMT+7)',
-  currency: 'USD ($)',
-  taxRate: 8,
-  defaultTipPercent: 18,
-  serviceHours: '10:30 AM – 10:30 PM',
-  autoPrintKitchenTickets: true,
-  autoCleanAfterCheckout: true,
-  lowStockAlerts: true,
+const savedToast = ref(false)
+const toastText = ref('Settings saved successfully')
+const localError = ref('')
+
+const settings = ref({ ...liveSettings.value })
+
+watch(
+  liveSettings,
+  (val) => {
+    settings.value = { ...val }
+  },
+  { deep: true },
+)
+
+onMounted(async () => {
+  const loaded = await loadSettings(true)
+  if (loaded) {
+    settings.value = { ...loaded }
+  }
 })
 
-function saveSettings() {
+async function saveSettings() {
+  localError.value = ''
+  const name = String(settings.value.restaurantName || '').trim()
+  if (!name) {
+    localError.value = 'Restaurant name cannot be empty.'
+    return
+  }
+
+  const res = await persistSettings(settings.value)
+  if (res.error) {
+    localError.value = res.error
+    return
+  }
+
+  toastText.value = res.localOnly
+    ? 'Settings saved locally in this browser'
+    : 'Settings saved across portal & receipts'
   savedToast.value = true
   setTimeout(() => {
     savedToast.value = false
-  }, 2400)
+  }, 2600)
 }
 </script>
 
@@ -46,10 +78,11 @@ function saveSettings() {
     >
       <div
         v-if="savedToast"
+        role="status"
         class="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-xl bg-slate-900 px-4 py-2.5 text-xs font-semibold text-white shadow-lg"
       >
         <CheckCircle2 :size="15" class="text-emerald-400" />
-        Settings saved successfully
+        {{ toastText }}
       </div>
     </Transition>
 
@@ -68,12 +101,17 @@ function saveSettings() {
       <button
         type="button"
         class="btn-3d-primary self-start sm:self-auto"
+        :disabled="saving || loading"
         @click="saveSettings"
       >
         <Save :size="14" />
-        Save Settings
+        {{ saving ? 'Saving...' : 'Save Settings' }}
       </button>
     </section>
+
+    <p v-if="localError || settingsError" role="alert" class="mb-4 rounded-xl border border-rose-200 bg-rose-50 px-4 py-3 text-xs font-medium text-rose-700">
+      {{ localError || settingsError }}
+    </p>
 
     <div class="grid gap-6 lg:grid-cols-2">
       <!-- Restaurant Info -->

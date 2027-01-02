@@ -1,8 +1,13 @@
 import { computed, onMounted, ref } from 'vue'
 import { useAuth } from './useAuth'
+import { updateOwnPassword, updateOwnProfile } from '../services/authService'
 
 export function useProfile(onSave = () => {}) {
-  const { user, roleName, fetchUser } = useAuth()
+  const { token, user, roleName, setSession, fetchUser } = useAuth()
+
+  const savingProfile = ref(false)
+  const profileError = ref('')
+  const profileSaved = ref(false)
 
   const buildFromUser = (u) => ({
     name: u?.name || '',
@@ -27,10 +32,45 @@ export function useProfile(onSave = () => {}) {
     }
   })
 
-  function saveProfile() {
-    savedProfile.value = { ...profile.value }
-    onSave(profile.value)
+  async function saveProfile() {
+    profileError.value = ''
+    profileSaved.value = false
+    savingProfile.value = true
+    try {
+      const res = await updateOwnProfile({
+        name: String(profile.value.name || '').trim(),
+        email: String(profile.value.email || '').trim(),
+        phone: String(profile.value.phone || '').trim() || null,
+        department: String(profile.value.title || '').trim() || null,
+      })
+      if (res?.user) {
+        setSession(token.value, res.user)
+        profile.value = buildFromUser(res.user)
+      }
+      savedProfile.value = { ...profile.value }
+      profileSaved.value = true
+      onSave(profile.value)
+    } catch (err) {
+      profileError.value = err.message || 'Unable to save profile.'
+    } finally {
+      savingProfile.value = false
+    }
   }
 
-  return { profile, profileChanged, saveProfile }
+  async function changePassword(currentPassword, newPassword) {
+    await updateOwnPassword({
+      current_password: currentPassword,
+      password: newPassword,
+    })
+  }
+
+  return {
+    profile,
+    profileChanged,
+    savingProfile,
+    profileError,
+    profileSaved,
+    saveProfile,
+    changePassword,
+  }
 }

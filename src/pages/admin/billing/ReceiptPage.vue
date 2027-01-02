@@ -5,11 +5,13 @@ import { ArrowLeft, CircleCheck, Plus, Printer } from '@lucide/vue'
 import AdminLayout from '../../../components/admin/AdminLayout.vue'
 import BillingSubNav from './BillingSubNav.vue'
 import { useBillingStore } from '../../../composables/useBillingStore'
+import { useSettings } from '../../../composables/useSettings'
 import { formatDateTime, formatMoney } from '../../../utils/format'
 
 const route = useRoute()
 const router = useRouter()
 const store = useBillingStore()
+const { restaurantName, branchCode, taxRatePercent } = useSettings()
 
 onMounted(() => {
   store.refresh()
@@ -42,8 +44,8 @@ const printReceipt = () => window.print()
 
         <article class="rounded-[26px] border border-[#DFD7C1] bg-white p-6 font-mono text-xs text-[#1D3B30] shadow-sm print:rounded-none print:border-0 print:shadow-none">
           <header class="text-center">
-            <h1 class="font-display text-xl font-extrabold tracking-tight text-[#1D4D3E]">RestaurantOS</h1>
-            <p class="mt-0.5 text-[#5A6B62]">Official Payment Receipt</p>
+            <h1 class="font-display text-xl font-extrabold tracking-tight text-[#1D4D3E]">{{ restaurantName }}</h1>
+            <p class="mt-0.5 text-[#5A6B62]">Branch {{ branchCode }} · Official Payment Receipt</p>
           </header>
 
           <hr class="my-4 border-dashed border-[#DFD7C1]" />
@@ -70,8 +72,8 @@ const printReceipt = () => window.print()
           <div class="space-y-1.5">
             <div class="flex justify-between"><span>Subtotal</span><span class="tabular-nums">{{ formatMoney(receipt.subtotal) }}</span></div>
             <div v-if="receipt.discount" class="flex justify-between text-rose-600"><span>Discount ({{ receipt.discountPercent }}%)</span><span class="tabular-nums">-{{ formatMoney(receipt.discount) }}</span></div>
-            <div class="flex justify-between"><span>Sales Tax (8%)</span><span class="tabular-nums">{{ formatMoney(receipt.tax) }}</span></div>
-            <div class="flex justify-between"><span>Service Fee (10%)</span><span class="tabular-nums">{{ formatMoney(receipt.service) }}</span></div>
+            <div class="flex justify-between"><span>Sales Tax ({{ receipt.taxRate ?? taxRatePercent }}%)</span><span class="tabular-nums">{{ formatMoney(receipt.tax) }}</span></div>
+            <div v-if="receipt.service > 0" class="flex justify-between"><span>Service Fee</span><span class="tabular-nums">{{ formatMoney(receipt.service) }}</span></div>
             <div class="flex justify-between"><span>Tip</span><span class="tabular-nums">{{ formatMoney(receipt.tip) }}</span></div>
             <div class="flex justify-between border-t border-dashed border-[#DFD7C1] pt-2 text-base font-extrabold text-[#1D4D3E]"><span>TOTAL PAID</span><span class="tabular-nums">{{ formatMoney(receipt.grandTotal) }}</span></div>
           </div>

@@ -1,11 +1,18 @@
 <script setup>
+import { computed } from 'vue'
 import tiftoLogo from '../assets/brand/tifto-logo.png'
+import { useSettings } from '../composables/useSettings.js'
 
 defineProps({
   subtitle: { type: String, default: '' },
   tone: { type: String, default: 'light' }, // 'light' | 'dark'
   compact: { type: Boolean, default: false },
 })
+
+const { restaurantName } = useSettings()
+const isCustomName = computed(
+  () => Boolean(restaurantName.value) && restaurantName.value.toLowerCase() !== 'tifto',
+)
 </script>
 
 <template>
@@ -16,7 +23,7 @@ defineProps({
     >
       <img
         :src="tiftoLogo"
-        alt="Tifto"
+        :alt="restaurantName"
         class="w-auto select-none object-contain"
         :class="
           tone === 'dark'
@@ -25,6 +32,13 @@ defineProps({
         "
       />
     </div>
+    <span
+      v-if="isCustomName"
+      class="truncate font-display text-sm font-extrabold tracking-tight sm:text-base"
+      :class="tone === 'dark' ? 'text-[#FAF7EE]' : 'text-[#1D4D3E]'"
+    >
+      {{ restaurantName }}
+    </span>
     <span
       v-if="subtitle"
       class="truncate text-[10px] font-bold uppercase tracking-[0.14em]"

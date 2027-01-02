@@ -19,6 +19,7 @@ import {
   calculateSessionSubtotal,
   useTablesAndSessions
 } from '../../composables/useTablesAndSessions'
+import { useSettings } from '../../composables/useSettings'
 
 const props = defineProps({
   session: {
@@ -32,6 +33,7 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close', 'settled', 'cancelled', 'updated'])
+const { taxRatePercent, taxDecimal, defaultTipPercent } = useSettings()
 
 const {
   tables,
@@ -76,7 +78,7 @@ watch(
       const sub = props.isHistory ? val.subtotal : calculateSessionSubtotal(val)
       settleForm.value = {
         paymentMethod: 'Card •••• 4242',
-        tip: Number((sub * 0.18).toFixed(2)),
+        tip: Number((sub * (defaultTipPercent.value / 100)).toFixed(2)),
         postTableStatus: 'Cleaning'
       }
       transferTargetId.value = ''
@@ -102,7 +104,7 @@ const tax = computed(() => {
   if (!props.session) return 0
   return props.isHistory
     ? props.session.tax
-    : Number((subtotal.value * 0.08).toFixed(2))
+    : Number((subtotal.value * taxDecimal.value).toFixed(2))
 })
 
 const total = computed(() => {
@@ -450,7 +452,7 @@ async function handleCancelSession() {
               <span class="font-medium text-slate-800">${{ subtotal.toFixed(2) }}</span>
             </div>
             <div class="flex justify-between text-slate-600">
-              <span>Tax (8%)</span>
+              <span>Tax ({{ taxRatePercent }}%)</span>
               <span class="font-medium text-slate-800">${{ tax.toFixed(2) }}</span>
             </div>
             <div v-if="isHistory && session.tip > 0" class="flex justify-between text-slate-600">

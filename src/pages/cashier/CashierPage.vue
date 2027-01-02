@@ -135,7 +135,7 @@ const field = 'w-full px-3 py-2 border border-slate-200 rounded-lg focus:outline
       <div class="mt-4 space-y-1 text-sm">
         <div class="flex justify-between"><span>Subtotal</span><span>{{ money(totals.subtotal) }}</span></div>
         <div class="flex justify-between"><span>Discount</span><span>-{{ money(totals.discount) }}</span></div>
-        <div class="flex justify-between"><span>Tax ({{ Math.round(TAX_RATE * 100) }}%)</span><span>{{ money(totals.tax) }}</span></div>
+        <div class="flex justify-between"><span>Tax ({{ Math.round(TAX_RATE * 10000) / 100 }}%)</span><span>{{ money(totals.tax) }}</span></div>
         <div class="flex justify-between text-lg font-bold border-t border-dashed border-slate-300 pt-2 mt-2">
           <span>Total</span><span>{{ money(totals.total) }}</span>
         </div>

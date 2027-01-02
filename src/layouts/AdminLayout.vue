@@ -30,7 +30,7 @@ import {
 
 const route = useRoute()
 const router = useRouter()
-const { hasAnyPermission, logout } = useAuth()
+const { user, roleName, hasAnyPermission, logout } = useAuth()
 const serviceLabel = computed(() => `${getServicePeriodLabel()} Active`)
 const sidebarOpen = ref(false)
 const menuOpen = ref(route.path.startsWith('/admin/menu-management'))
@@ -373,15 +373,25 @@ function isActive(item) {
           </div>
         </nav>
 
-        <!-- Sidebar Footer Sync Indicator -->
-        <div class="mt-4 rounded-xl border border-[#DFD7C1] bg-[#EFEAD8]/70 p-3 text-xs">
-          <div class="flex items-center justify-between text-[#4E5D55]">
-            <span>POS Sync</span>
-            <span class="inline-flex items-center gap-1 font-semibold text-[#1D4D3E]">
-              <span class="size-1.5 rounded-full bg-[#1D4D3E]"></span> Connected
-            </span>
+        <!-- Sidebar Footer Account & POS Sync Indicator -->
+        <div class="mt-4 space-y-2">
+          <div v-if="user" class="rounded-xl border border-[#DFD7C1] bg-white/80 px-3 py-2.5 text-xs">
+            <div class="flex items-center justify-between gap-2">
+              <p class="truncate font-bold text-[#1D4D3E]">{{ user.name }}</p>
+              <span class="shrink-0 rounded-md bg-[#EFEAD8] px-1.5 py-0.5 font-mono text-[10px] font-bold text-[#1D4D3E]">#{{ user.id }}</span>
+            </div>
+            <p class="mt-0.5 truncate text-[11px] capitalize text-[#5A6B62]">Role: <strong class="text-[#1D4D3E]">{{ roleName || user.role?.name || 'user' }}</strong></p>
           </div>
-          <p class="mt-0.5 text-[11px] text-[#6B7A72]">8/8 Terminals Online</p>
+
+          <div class="rounded-xl border border-[#DFD7C1] bg-[#EFEAD8]/70 p-3 text-xs">
+            <div class="flex items-center justify-between text-[#4E5D55]">
+              <span>POS Sync</span>
+              <span class="inline-flex items-center gap-1 font-semibold text-[#1D4D3E]">
+                <span class="size-1.5 rounded-full bg-[#1D4D3E]"></span> Connected
+              </span>
+            </div>
+            <p class="mt-0.5 text-[11px] text-[#6B7A72]">{{ serviceLabel }}</p>
+          </div>
         </div>
       </div>
     </aside>

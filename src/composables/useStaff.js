@@ -4,6 +4,7 @@ import {
   createStaffMember,
   deleteStaffMember,
   fetchStaff,
+  resetExtraAdmins,
   updateStaffMember,
   updateStaffStatus,
 } from '../services/staffService.js'
@@ -38,6 +39,7 @@ function mapStaffRow(row, index = 0) {
 export function useStaff() {
   const staff = ref([])
   const search = ref('')
+  const roleFilter = ref('All roles')
   const statusFilter = ref('All staff')
   const loading = ref(false)
   const error = ref('')
@@ -47,7 +49,7 @@ export function useStaff() {
     loading.value = true
     error.value = ''
     try {
-      const res = await fetchStaff()
+      const res = await fetchStaff({ per_page: 100 })
       const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : []
       staff.value = list.map((row, idx) => mapStaffRow(row, idx))
     } catch (err) {
@@ -64,12 +66,15 @@ export function useStaff() {
     return staff.value.filter((member) => {
       const matchesSearch =
         !query ||
-        [member.name, member.email, member.role, member.department].some((value) =>
+        [member.id, `#${member.id}`, member.name, member.email, member.role, member.department].some((value) =>
           String(value || '').toLowerCase().includes(query),
         )
+      const matchesRole =
+        roleFilter.value === 'All roles' ||
+        String(member.role || '').toLowerCase() === String(roleFilter.value).toLowerCase()
       const matchesStatus =
         statusFilter.value === 'All staff' || member.status === statusFilter.value
-      return matchesSearch && matchesStatus
+      return matchesSearch && matchesRole && matchesStatus
     })
   })
 
@@ -81,7 +86,7 @@ export function useStaff() {
     const name = String(input.name || '').trim()
     const email = String(input.email || '').trim()
     const password = String(input.password || '')
-    if (!name || !email) return { error: 'Enter a staff name and email address.' }
+    if (!name || !email) return { error: 'Enter a name and email address.' }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' }
     if (password.length < 8) return { error: 'Password must be at least 8 characters.' }
 
@@ -89,7 +94,7 @@ export function useStaff() {
       (r) => String(r.name).toLowerCase() === String(input.role || '').toLowerCase(),
     )
     const roleId = input.roleId || matchedRole?.id
-    if (!roleId) return { error: 'Select a valid staff role (Waiter, Kitchen, Cashier, or Bar).' }
+    if (!roleId) return { error: 'Select a valid role.' }
 
     try {
       const res = await createStaffMember({
@@ -104,18 +109,23 @@ export function useStaff() {
       staff.value.unshift(member)
       return { member }
     } catch (err) {
-      return { error: err.message || 'Unable to create staff account.' }
+      return { error: err.message || 'Unable to create user account.' }
     }
   }
 
   async function updateStaff(id, input, rolesList = []) {
     const name = String(input.name || '').trim()
     const email = String(input.email || '').trim()
-    if (!name || !email) return { error: 'Enter a staff name and email address.' }
+    if (!name || !email) return { error: 'Enter a name and email address.' }
     if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return { error: 'Enter a valid email address.' }
 
+    const password = String(input.password || '').trim()
+    if (password && password.length < 8) {
+      return { error: 'New password must be at least 8 characters.' }
+    }
+
     const existing = staff.value.find((item) => item.id === id)
-    if (!existing) return { error: 'This staff member no longer exists.' }
+    if (!existing) return { error: 'This user account no longer exists.' }
 
     const matchedRole = rolesList.find(
       (r) => String(r.name).toLowerCase() === String(input.role || '').toLowerCase(),
@@ -127,6 +137,7 @@ export function useStaff() {
       status: String(input.status || 'Active').toLowerCase() === 'inactive' ? 'inactive' : 'active',
     }
     if (matchedRole?.id) payload.role_id = Number(matchedRole.id)
+    if (password) payload.password = password
     if (input.phone !== undefined) payload.phone = input.phone?.trim() || null
 
     try {
@@ -135,18 +146,19 @@ export function useStaff() {
       Object.assign(existing, mapped)
       return { member: existing }
     } catch (err) {
-      return { error: err.message || 'Unable to update staff member.' }
+      return { error: err.message || 'Unable to update user account.' }
     }
   }
 
   async function deleteStaff(id) {
     const member = staff.value.find((item) => item.id === id)
+    error.value = ''
     try {
       await deleteStaffMember(id)
       staff.value = staff.value.filter((item) => item.id !== id)
       return member
     } catch (err) {
-      error.value = err.message || 'Unable to delete staff account.'
+      error.value = err.message || 'Unable to delete user account.'
       return null
     }
   }
@@ -154,20 +166,39 @@ export function useStaff() {
   async function toggleStaffStatus(member) {
     const nextBackend = member.status === 'Active' ? 'inactive' : 'active'
     const prevStatus = member.status
+    error.value = ''
     member.status = nextBackend === 'active' ? 'Active' : 'Inactive'
     try {
       await updateStaffStatus(member.id, nextBackend)
       return member.status
     } catch (err) {
       member.status = prevStatus
-      error.value = err.message || 'Unable to update staff status.'
+      error.value = err.message || 'Unable to update user status.'
       return member.status
+    }
+  }
+
+  async function resetAdmins() {
+    error.value = ''
+    try {
+      const res = await resetExtraAdmins()
+      await loadStaff()
+      return res
+    } catch (err) {
+      if (err?.status === 405 || err?.status === 404) {
+        error.value =
+          'Backend server has not deployed POST /api/admin/staff/reset-admins yet. Push the latest backend commit to GitHub and deploy on Render first.'
+      } else {
+        error.value = err.message || 'Unable to reset extra admin accounts.'
+      }
+      return null
     }
   }
 
   return {
     staff,
     search,
+    roleFilter,
     statusFilter,
     filteredStaff,
     activeStaffCount,
@@ -177,6 +208,7 @@ export function useStaff() {
     addStaff,
     updateStaff,
     deleteStaff,
+    resetAdmins,
     toggleStaffStatus,
   }
 }

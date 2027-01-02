@@ -1,5 +1,6 @@
 import { reactive, ref } from 'vue'
 import { round2 } from '../utils/format'
+import { getCurrentSettings } from './useSettings.js'
 import { createDiningSession, closeDiningSession, fetchDiningSessions } from '../services/diningSession.js'
 import { addOrderItem, createOrder, fetchOrders, removeOrderItem, cancelOrder, updateOrderStatus } from '../services/order.js'
 import { createPayment, fetchPayments, updatePaymentStatus } from '../services/payment.js'
@@ -148,11 +149,12 @@ function buildReceiptsFromApi(sessions, payments) {
       guests: s.guests,
       lines: s.lines.map((l) => ({ ...l })),
       discountPercent: 0,
+      taxRate: t.taxRate,
       subtotal: t.subtotal || paidSum,
       discount: 0,
-      tax: 0,
+      tax: t.tax,
       service: 0,
-      fees: 0,
+      fees: t.fees,
       total: paidSum || t.total,
       tip: 0,
       grandTotal: paidSum || t.total,
@@ -222,8 +224,10 @@ function totalsForLines(lines = [], discountPercent = 0) {
   const subtotal = round2(lines.reduce((sum, l) => sum + Number(l.price || 0) * Number(l.qty || 0), 0))
   const pct = Math.min(100, Math.max(0, Number(discountPercent) || 0))
   const discount = round2(subtotal * (pct / 100))
-  const total = round2(Math.max(0, subtotal - discount))
-  return { subtotal, discount, tax: 0, service: 0, fees: 0, total }
+  const base = round2(Math.max(0, subtotal - discount))
+  const taxRate = Math.min(30, Math.max(0, Number(getCurrentSettings()?.taxRate ?? 0)))
+  const tax = round2(base * (taxRate / 100))
+  return { subtotal, discount, taxRate, tax, service: 0, fees: tax, total: base }
 }
 
 export async function loadBillingStore(force = false) {

@@ -23,6 +23,7 @@ import {
   calculateSessionSubtotal,
   useTablesAndSessions
 } from '../../composables/useTablesAndSessions'
+import { useSettings } from '../../composables/useSettings'
 
 const {
   tables,
@@ -31,6 +32,7 @@ const {
   sessionStats,
   startSession
 } = useTablesAndSessions()
+const { taxRatePercent } = useSettings()
 
 const activeTab = ref('active') // 'active' | 'history'
 const search = ref('')
@@ -228,7 +230,7 @@ function activeSessionTotal(session) {
           <ReceiptText :size="15" class="text-rose-600" />
         </div>
         <p class="mt-1.5 text-2xl font-bold text-slate-900">${{ sessionStats.activeRevenue.toFixed(2) }}</p>
-        <p class="mt-0.5 text-[11px] text-slate-400">Includes 8% estimated tax</p>
+        <p class="mt-0.5 text-[11px] text-slate-400">Includes {{ taxRatePercent }}% estimated tax</p>
       </div>
 
       <div class="rounded-xl border border-slate-200 bg-white p-4 shadow-2xs">
