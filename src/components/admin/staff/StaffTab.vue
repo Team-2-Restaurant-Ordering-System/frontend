@@ -9,8 +9,10 @@ defineProps({
   activeStaffCount: { type: Number, required: true },
   roles: { type: Array, required: true },
   currentUserId: { type: [Number, String], default: null },
+  selectedIds: { type: Array, default: () => [] },
   search: { type: String, required: true },
   roleFilter: { type: String, default: 'All roles' },
+  hideOtherAdmins: { type: Boolean, default: false },
   statusFilter: { type: String, required: true },
   showAddForm: { type: Boolean, required: true },
   staffForm: { type: Object, required: true },
@@ -20,7 +22,9 @@ defineProps({
 const emit = defineEmits([
   'update:search',
   'update:roleFilter',
+  'update:hideOtherAdmins',
   'update:statusFilter',
+  'update:selectedIds',
   'update:staffForm',
   'toggle-add',
   'add',
@@ -28,6 +32,7 @@ const emit = defineEmits([
   'edit',
   'status-change',
   'delete',
+  'bulk-delete',
 ])
 </script>
 
@@ -98,15 +103,20 @@ const emit = defineEmits([
       :total="totalStaff"
       :roles="roles"
       :current-user-id="currentUserId"
+      :selected-ids="selectedIds"
       :search="search"
       :role-filter="roleFilter"
+      :hide-other-admins="hideOtherAdmins"
       :status-filter="statusFilter"
       @update:search="emit('update:search', $event)"
       @update:role-filter="emit('update:roleFilter', $event)"
+      @update:hide-other-admins="emit('update:hideOtherAdmins', $event)"
       @update:status-filter="emit('update:statusFilter', $event)"
+      @update:selected-ids="emit('update:selectedIds', $event)"
       @edit="emit('edit', $event)"
       @status-change="emit('status-change', $event)"
       @delete="emit('delete', $event)"
+      @bulk-delete="emit('bulk-delete')"
     />
   </section>
 </template>

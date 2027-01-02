@@ -52,10 +52,11 @@ const {
 } = useProfile((savedProfile) => {
   addAuditEvent({ actor: savedProfile.name, action: 'Updated admin profile', target: savedProfile.email, category: 'Profile' })
 })
-const { staff, search, roleFilter, statusFilter, filteredStaff, activeStaffCount, error: staffError, addStaff, updateStaff, deleteStaff, resetAdmins, toggleStaffStatus } = useStaff()
+const { staff, search, roleFilter, hideOtherAdmins, statusFilter, filteredStaff, activeStaffCount, error: staffError, addStaff, updateStaff, deleteStaff, bulkDeleteStaff, resetAdmins, toggleStaffStatus } = useStaff()
 if (route.query.role) {
   roleFilter.value = String(route.query.role)
 }
+const selectedUserIds = ref([])
 const { roles, permissionNames, error: roleError, loadRoles, createRole, updateRole, deleteRole, togglePermission } = useRoles((role, permission, granted) => {
   addAuditEvent({
     actor: profile.value.name,
@@ -150,8 +151,28 @@ function requestDeleteStaff(member) {
     action: async () => {
       const removed = await deleteStaff(member.id)
       if (!removed) return
+      selectedUserIds.value = selectedUserIds.value.filter((id) => id !== member.id)
       addAuditEvent({ actor: profile.value.name, action: 'Deleted a user account', target: member.name, category: 'Staff' })
       addNotification({ title: 'User account deleted', body: `${member.name} was removed.`, kind: 'Staff' })
+      loadRoles()
+    },
+  })
+}
+
+function requestBulkDeleteStaff() {
+  const count = selectedUserIds.value.length
+  if (!count) return
+  askConfirm({
+    title: `Delete ${count} selected account(s)?`,
+    message: `Permanently delete ${count} selected user account(s)? Your own account and the 4 core accounts (admin, waiter, kitchen, cashier) remain protected.`,
+    confirmLabel: `Delete ${count} accounts`,
+    tone: 'rose',
+    action: async () => {
+      const res = await bulkDeleteStaff(selectedUserIds.value)
+      if (!res) return
+      selectedUserIds.value = []
+      addAuditEvent({ actor: profile.value.name, action: 'Bulk deleted user accounts', target: `${res.deleted_count ?? count} accounts`, category: 'Staff' })
+      addNotification({ title: 'Accounts deleted', body: res.message || `Deleted ${res.deleted_count ?? count} accounts.`, kind: 'Staff' })
       loadRoles()
     },
   })
@@ -273,15 +294,19 @@ function downloadReport(period) {
       :active-staff-count="activeStaffCount"
       :roles="roles"
       :current-user-id="currentAuthUser?.id"
+      :selected-ids="selectedUserIds"
       :search="search"
       :role-filter="roleFilter"
+      :hide-other-admins="hideOtherAdmins"
       :status-filter="statusFilter"
       :show-add-form="showAddForm"
       :staff-form="staffForm"
       :form-error="formError"
       @update:search="search = $event"
       @update:role-filter="roleFilter = $event"
+      @update:hide-other-admins="hideOtherAdmins = $event"
       @update:status-filter="statusFilter = $event"
+      @update:selected-ids="selectedUserIds = $event"
       @update:staff-form="staffForm = $event"
       @toggle-add="showAddForm = !showAddForm; formError = ''"
       @add="submitNewStaff"
@@ -289,6 +314,7 @@ function downloadReport(period) {
       @edit="openEditForm"
       @status-change="requestStatusChange"
       @delete="requestDeleteStaff"
+      @bulk-delete="requestBulkDeleteStaff"
     />
     <RolesTab
       v-else-if="activeTab === 'roles'"

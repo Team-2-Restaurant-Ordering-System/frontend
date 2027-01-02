@@ -15,5 +15,8 @@ export const updateStaffStatus = (staffId, status) =>
 export const deleteStaffMember = (staffId) =>
   api.delete(`/admin/staff/${staffId}`)
 
+export const bulkDeleteStaffMembers = (ids) =>
+  api.post('/admin/staff/bulk-delete', { ids })
+
 export const resetExtraAdmins = () =>
   api.post('/admin/staff/reset-admins', {})

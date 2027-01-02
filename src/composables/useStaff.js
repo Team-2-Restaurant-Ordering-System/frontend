@@ -1,6 +1,8 @@
 import { computed, onMounted, ref } from 'vue'
-import { getInitials } from '../data/staffData'
+import { getInitials, isProtectedStaffAccount } from '../data/staffData'
+import { useAuth } from './useAuth'
 import {
+  bulkDeleteStaffMembers,
   createStaffMember,
   deleteStaffMember,
   fetchStaff,
@@ -37,9 +39,11 @@ function mapStaffRow(row, index = 0) {
 }
 
 export function useStaff() {
+  const { user: authUser } = useAuth()
   const staff = ref([])
   const search = ref('')
   const roleFilter = ref('All roles')
+  const hideOtherAdmins = ref(false)
   const statusFilter = ref('All staff')
   const loading = ref(false)
   const error = ref('')
@@ -49,9 +53,20 @@ export function useStaff() {
     loading.value = true
     error.value = ''
     try {
-      const res = await fetchStaff({ per_page: 100 })
-      const list = Array.isArray(res?.data) ? res.data : Array.isArray(res) ? res : []
-      staff.value = list.map((row, idx) => mapStaffRow(row, idx))
+      const firstPage = await fetchStaff({ per_page: 250, page: 1 })
+      const firstList = Array.isArray(firstPage?.data)
+        ? firstPage.data
+        : Array.isArray(firstPage)
+          ? firstPage
+          : []
+      const collected = [...firstList]
+      const lastPage = Number(firstPage?.last_page || 1)
+      for (let page = 2; page <= lastPage && page <= 10; page++) {
+        const nextPage = await fetchStaff({ per_page: 250, page })
+        const nextList = Array.isArray(nextPage?.data) ? nextPage.data : []
+        collected.push(...nextList)
+      }
+      staff.value = collected.map((row, idx) => mapStaffRow(row, idx))
     } catch (err) {
       error.value = err.message || 'Unable to load staff accounts.'
     } finally {
@@ -63,7 +78,13 @@ export function useStaff() {
 
   const filteredStaff = computed(() => {
     const query = search.value.trim().toLowerCase()
+    const myId = Number(authUser.value?.id || 0)
+
     return staff.value.filter((member) => {
+      const roleLower = String(member.role || '').toLowerCase()
+      if ((hideOtherAdmins.value || roleFilter.value === 'non_admin') && roleLower === 'admin' && Number(member.id) !== myId) {
+        return false
+      }
       const matchesSearch =
         !query ||
         [member.id, `#${member.id}`, member.name, member.email, member.role, member.department].some((value) =>
@@ -71,7 +92,8 @@ export function useStaff() {
         )
       const matchesRole =
         roleFilter.value === 'All roles' ||
-        String(member.role || '').toLowerCase() === String(roleFilter.value).toLowerCase()
+        roleFilter.value === 'non_admin' ||
+        roleLower === String(roleFilter.value).toLowerCase()
       const matchesStatus =
         statusFilter.value === 'All staff' || member.status === statusFilter.value
       return matchesSearch && matchesRole && matchesStatus
@@ -163,6 +185,46 @@ export function useStaff() {
     }
   }
 
+  async function bulkDeleteStaff(ids = []) {
+    const myId = Number(authUser.value?.id || 0)
+    const protectedIds = new Set(
+      staff.value
+        .filter((item) => isProtectedStaffAccount(item, myId))
+        .map((item) => Number(item.id)),
+    )
+    const targetIds = Array.from(
+      new Set(ids.map(Number).filter((id) => Boolean(id) && !protectedIds.has(id))),
+    )
+    if (!targetIds.length) return null
+    error.value = ''
+    try {
+      const res = await bulkDeleteStaffMembers(targetIds)
+      const removedSet = new Set(targetIds)
+      staff.value = staff.value.filter(
+        (item) =>
+          !removedSet.has(Number(item.id)) ||
+          isProtectedStaffAccount(item, myId),
+      )
+      return res
+    } catch (err) {
+      if (err?.status === 405 || err?.status === 404) {
+        let deleted = 0
+        for (const id of targetIds) {
+          try {
+            await deleteStaffMember(id)
+            deleted++
+          } catch {
+            // Skip protected or undeletable row cleanly
+          }
+        }
+        await loadStaff()
+        return { deleted_count: deleted, message: `Deleted ${deleted} user account(s).` }
+      }
+      error.value = err.message || 'Unable to delete selected user accounts.'
+      return null
+    }
+  }
+
   async function toggleStaffStatus(member) {
     const nextBackend = member.status === 'Active' ? 'inactive' : 'active'
     const prevStatus = member.status
@@ -199,6 +261,7 @@ export function useStaff() {
     staff,
     search,
     roleFilter,
+    hideOtherAdmins,
     statusFilter,
     filteredStaff,
     activeStaffCount,
@@ -208,6 +271,7 @@ export function useStaff() {
     addStaff,
     updateStaff,
     deleteStaff,
+    bulkDeleteStaff,
     resetAdmins,
     toggleStaffStatus,
   }
