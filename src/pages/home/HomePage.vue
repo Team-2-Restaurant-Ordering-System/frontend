@@ -46,6 +46,7 @@ import {
   normalizeTableLabel,
 } from '../../utils/qrCode.js'
 import BrandLogo from '../../components/BrandLogo.vue'
+import { useAuth } from '../../composables/useAuth.js'
 
 const LAST_ORDER_KEY = 'ros.qr.lastOrder'
 const CART_STORAGE_KEY = 'ros.qr.cart'
@@ -106,7 +107,11 @@ const lastOrderNumber = ref(sessionStorage.getItem(LAST_ORDER_KEY) || '')
 const toastMessage = ref('')
 let toastTimer = null
 
-const isStaffLoggedIn = computed(() => Boolean(localStorage.getItem('token')))
+const { isAuthenticated, roleName, defaultRouteForRole } = useAuth()
+const isStaffLoggedIn = computed(
+  () => isAuthenticated.value && Boolean(roleName.value) && roleName.value !== 'customer'
+)
+const staffPortalPath = computed(() => defaultRouteForRole(roleName.value))
 
 watch(
   cart,
@@ -642,7 +647,7 @@ function scrollToTop() {
           </button>
 
           <router-link
-            :to="isStaffLoggedIn ? '/admin' : '/login'"
+            :to="isStaffLoggedIn ? staffPortalPath : '/login'"
             class="hidden items-center gap-1 rounded-full px-2.5 py-2 text-xs font-semibold text-[#4E5D55] transition hover:bg-[#FAF7EE] hover:text-[#1D4D3E] lg:inline-flex"
           >
             <ShieldCheck :size="14" />
@@ -1150,7 +1155,7 @@ function scrollToTop() {
             </button>
 
             <router-link
-              :to="isStaffLoggedIn ? '/admin' : '/login'"
+              :to="isStaffLoggedIn ? staffPortalPath : '/login'"
               class="flex w-full items-center gap-3.5 rounded-2xl border border-[#DFD7C1] bg-[#FAF7EE] px-4 py-3.5 text-left shadow-2xs transition hover:border-[#1D4D3E]/40 hover:bg-white"
             >
               <span class="grid size-10 shrink-0 place-items-center rounded-xl bg-[#F2C94C]/45 text-[#1D4D3E]">
@@ -1246,7 +1251,7 @@ function scrollToTop() {
                 </button>
               </li>
               <li>
-                <router-link :to="isStaffLoggedIn ? '/admin' : '/login'" class="inline-flex items-center gap-1 transition hover:text-[#F2C94C]">
+                <router-link :to="isStaffLoggedIn ? staffPortalPath : '/login'" class="inline-flex items-center gap-1 transition hover:text-[#F2C94C]">
                   <ShieldCheck :size="13" class="text-[#F2C94C]" />
                   <span>{{ isStaffLoggedIn ? 'Staff Operations Portal' : 'Staff Sign In' }}</span>
                 </router-link>

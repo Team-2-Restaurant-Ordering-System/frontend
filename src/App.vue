@@ -3,9 +3,11 @@ import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { ShieldCheck, ShoppingBag, Receipt, LogIn, LogOut, UserPlus } from '@lucide/vue'
 import BrandLogo from './components/BrandLogo.vue'
+import { useAuth } from './composables/useAuth.js'
 
 const route = useRoute()
 const router = useRouter()
+const { isAuthenticated, roleName, defaultRouteForRole, logout: signOut } = useAuth()
 
 const isAdmin = computed(() => route.path.startsWith('/admin'))
 const showHeader = computed(
@@ -17,11 +19,12 @@ const showHeader = computed(
     !['/login', '/register', '/reset-password', '/home', '/preview', '/qr-codes'].includes(route.path)
 )
 
-// Checked again every time the page changes
-const isLoggedIn = computed(() => Boolean(route.fullPath && localStorage.getItem('token')))
+const isLoggedIn = computed(() => Boolean(route.fullPath && isAuthenticated.value))
+const isStaffUser = computed(() => isLoggedIn.value && Boolean(roleName.value) && roleName.value !== 'customer')
+const portalRoute = computed(() => defaultRouteForRole(roleName.value))
 
-function logout() {
-  localStorage.removeItem('token')
+async function logout() {
+  await signOut()
   router.push('/login')
 }
 
@@ -58,7 +61,7 @@ const activeClass = '!bg-emerald-50 !text-emerald-800'
           <div class="mx-1 h-5 w-px bg-slate-200"></div>
 
           <template v-if="isLoggedIn">
-            <router-link to="/admin" :class="linkClass">
+            <router-link v-if="isStaffUser" :to="portalRoute" :class="linkClass">
               <ShieldCheck :size="14" /> <span>Staff Portal</span>
             </router-link>
             <button type="button" :class="linkClass" @click="logout">

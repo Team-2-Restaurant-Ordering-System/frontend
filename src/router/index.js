@@ -207,26 +207,46 @@ function requiredPermissionsForRoute(to) {
   if (path.startsWith('/admin/tables') || path.startsWith('/admin/sessions')) {
     return ['manage_tables', 'create_orders']
   }
-  if (path.startsWith('/admin/kitchen-bar')) return ['manage_kitchen', 'view_orders']
+  if (path.startsWith('/admin/kitchen-bar') || path.startsWith('/kitchen')) {
+    return ['manage_kitchen', 'view_orders']
+  }
   if (path.startsWith('/admin/orders')) return ['view_orders']
-  if (path.startsWith('/admin/menu-management')) return ['manage_menu', 'manage_categories']
-  if (path.startsWith('/admin/billing') || path.startsWith('/cashier')) return ['manage_payments']
+  if (path.startsWith('/admin/menu-management') || path === '/menu') {
+    return ['manage_menu', 'manage_categories']
+  }
+  if (
+    path.startsWith('/admin/billing') ||
+    path.startsWith('/cashier') ||
+    path === '/billing' ||
+    path.startsWith('/payment/') ||
+    path.startsWith('/receipt/')
+  ) {
+    return ['manage_payments']
+  }
   if (path.startsWith('/admin/staff')) {
     const tab = to.query?.tab
-    if (tab === 'notifications' || tab === 'profile') return []
     if (tab === 'roles') return ['manage_roles', 'manage_permissions']
     if (tab === 'reports') return ['view_reports']
     if (tab === 'audit') return ['view_audit_logs']
+    if (tab === 'notifications' || tab === 'profile') {
+      return ['view_dashboard', 'manage_users', 'view_orders', 'create_orders', 'manage_kitchen', 'manage_payments']
+    }
     return ['manage_users']
   }
   if (path.startsWith('/admin/settings')) return ['view_dashboard']
-  if (path === '/admin/profile') return []
+  if (path === '/admin/profile') {
+    return ['view_dashboard', 'manage_users', 'view_orders', 'create_orders', 'manage_kitchen', 'manage_payments']
+  }
   if (path.startsWith('/waiter')) return ['create_orders', 'view_orders']
-  return []
+  return ['view_dashboard']
 }
 
 function isRouteAllowedForRole(to, role, hasAnyPermission) {
   const path = to.path
+
+  if (!role || role === 'customer') {
+    return false
+  }
 
   if (role === 'admin') {
     return path === '/admin' || path.startsWith('/admin/')
@@ -257,7 +277,7 @@ function isRouteAllowedForRole(to, role, hasAnyPermission) {
 
   // Fallback for any custom role using permissions
   const required = requiredPermissionsForRoute(to)
-  return required.length === 0 || hasAnyPermission(...required)
+  return required.length > 0 && hasAnyPermission(...required)
 }
 
 router.beforeEach(async (to) => {

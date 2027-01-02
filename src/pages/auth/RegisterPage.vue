@@ -9,7 +9,6 @@ import { PASSWORD_HINT, isStrongPassword } from '../../services/passwordRule'
 const router = useRouter()
 const email = ref('')
 const name = ref('')
-const role = ref('Admin')
 const password = ref('')
 const error = ref('')
 const loading = ref(false)
@@ -22,7 +21,7 @@ async function submit() {
   }
   loading.value = true
   try {
-    await register({ email: email.value.trim(), name: name.value.trim(), role: role.value, password: password.value })
+    await register({ email: email.value.trim(), name: name.value.trim(), role: 'customer', password: password.value })
     router.push('/login')
   } catch (e) {
     error.value = e.message
@@ -34,24 +33,19 @@ async function submit() {
 
 <template>
   <AuthLayout
-    badge="Join Us to Build"
+    badge="Customer Account"
     heading="Start your Journey"
-    description="Follow these simple steps to set up your account."
-    :steps="['Register your account', 'Set up your profile information', 'Verify your identity through passport/ID']"
+    description="Create a guest account to browse menus and track your table orders."
+    :steps="['Enter your email & name', 'Set a strong password', 'Order & track from your table']"
   >
     <form class="space-y-4" @submit.prevent="submit">
-      <h1 class="text-center font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E]">Join Us</h1>
+      <h1 class="text-center font-display text-2xl font-extrabold tracking-tight text-[#1D4D3E]">Create Account</h1>
       <p v-if="error" role="alert" class="rounded-xl bg-rose-50 px-3 py-2 text-xs text-rose-700">{{ error }}</p>
-      <AuthField v-model="email" label="Email" type="email" autocomplete="email" placeholder="name@ros.com" />
-      <AuthField v-model="name" label="Full Name" autocomplete="name" placeholder="Juliette Karapetyan" />
-      <label class="block text-xs font-bold text-[#1D4D3E]">Role
-        <select v-model="role" class="mt-1.5 w-full min-w-0 rounded-xl border border-[#DFD7C1] bg-white px-3.5 py-2.5 text-base font-medium text-[#1D4D3E] shadow-2xs outline-none focus:border-[#1D4D3E] focus:ring-2 focus:ring-[#F2C94C]/55 sm:text-sm">
-          <option>Admin</option>
-          <option>Cashier</option>
-          <option>Waiter</option>
-          <option>Kitchen</option>
-        </select>
-      </label>
+      <AuthField v-model="email" label="Email" type="email" autocomplete="email" placeholder="name@example.com" />
+      <AuthField v-model="name" label="Full Name" autocomplete="name" placeholder="Sokha Dara" />
+      <div class="rounded-xl border border-[#DFD7C1] bg-[#EFEAD8]/65 px-3.5 py-2.5 text-xs text-[#4E5D55]">
+        Account type: <strong class="text-[#1D4D3E]">Customer (Limited Access)</strong>. Staff &amp; admin roles are created by an administrator inside Staff Portal.
+      </div>
       <div>
         <AuthField v-model="password" label="Password" type="password" autocomplete="new-password" />
         <p class="mt-1.5 text-[11px] text-slate-400">{{ PASSWORD_HINT }}</p>

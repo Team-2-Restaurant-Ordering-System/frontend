@@ -21,14 +21,27 @@ export function isBlockedInspectShortcut(event) {
   const code = String(event?.code || '')
 
   // F12 opens DevTools
-  if (key === 'f12' || code === 'F12') return true
+  if (key === 'f12' || code === 'F12' || event?.keyCode === 123) return true
 
-  // Ctrl+Shift+I / J / C (Windows/Linux DevTools) or Cmd+Option+I / J / C (macOS DevTools)
+  // Keyboard context-menu shortcuts (Shift+F10 or ContextMenu key)
+  if ((event?.shiftKey && (key === 'f10' || code === 'F10')) || key === 'contextmenu' || code === 'ContextMenu') {
+    return true
+  }
+
+  // Ctrl+Shift+I / J / C / K (Windows/Linux DevTools) or Cmd+Option+I / J / C / K / U (macOS DevTools)
   const devToolsMod = (event.ctrlKey && event.shiftKey) || (event.metaKey && event.altKey)
-  if (devToolsMod && (key === 'i' || key === 'j' || key === 'c')) return true
+  if (
+    devToolsMod &&
+    (key === 'i' || key === 'j' || key === 'c' || key === 'k' || code === 'KeyI' || code === 'KeyJ' || code === 'KeyC' || code === 'KeyK')
+  ) {
+    return true
+  }
+  if (event.metaKey && event.altKey && (key === 'u' || code === 'KeyU')) return true
 
-  // Ctrl+U / Cmd+U / Cmd+Option+U (View Source)
-  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && key === 'u') return true
+  // Ctrl+U / Cmd+U (View Source) and Ctrl+S / Cmd+S (Save Page As)
+  if ((event.ctrlKey || event.metaKey) && !event.shiftKey && !event.altKey) {
+    if (key === 'u' || code === 'KeyU' || key === 's' || code === 'KeyS') return true
+  }
 
   return false
 }
@@ -43,6 +56,7 @@ export function initInspectGuard({ forceProd = false, hostname } = {}) {
     const tag = String(event.target?.tagName || '').toLowerCase()
     if (tag === 'input' || tag === 'textarea') return
     event.preventDefault()
+    event.stopPropagation()
   }
 
   const onKeyDown = (event) => {
@@ -58,13 +72,17 @@ export function initInspectGuard({ forceProd = false, hostname } = {}) {
     }
   }
 
-  document.addEventListener('contextmenu', onContextMenu)
+  window.addEventListener('contextmenu', onContextMenu, true)
+  document.addEventListener('contextmenu', onContextMenu, true)
   window.addEventListener('keydown', onKeyDown, true)
-  document.addEventListener('dragstart', onDragStart)
+  document.addEventListener('keydown', onKeyDown, true)
+  document.addEventListener('dragstart', onDragStart, true)
 
   return () => {
-    document.removeEventListener('contextmenu', onContextMenu)
+    window.removeEventListener('contextmenu', onContextMenu, true)
+    document.removeEventListener('contextmenu', onContextMenu, true)
     window.removeEventListener('keydown', onKeyDown, true)
-    document.removeEventListener('dragstart', onDragStart)
+    document.removeEventListener('keydown', onKeyDown, true)
+    document.removeEventListener('dragstart', onDragStart, true)
   }
 }
