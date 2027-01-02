@@ -1,9 +1,11 @@
+import charcuterieImg from '../assets/menu/charcuterie.png'
 import dessertImg from '../assets/menu/dessert.png'
 import drinkImg from '../assets/menu/drink.png'
 import pastaImg from '../assets/menu/pasta.png'
 import pizzaImg from '../assets/menu/pizza.png'
 import saladImg from '../assets/menu/salad.png'
 import seafoodImg from '../assets/menu/seafood.png'
+import sparklingImg from '../assets/menu/sparkling-water.png'
 import steakImg from '../assets/menu/steak.png'
 
 export function resolveDishImage(item) {
@@ -25,8 +27,12 @@ export function fallbackDishImage(item) {
       `${name} ${category}`
     )
   ) {
+    if (/\b(sparkling|mineral\s*water|pellegrino|perrier|water|soda|tonic|seltzer)\b/.test(name)) {
+      return sparklingImg
+    }
     return drinkImg
   }
+  if (/\b(charcuterie|cheese\s*board|cured\s*meat|platter|salami|prosciutto|antipasti)\b/.test(name)) return charcuterieImg
   if (/\b(steak|ribeye|filet|sirloin|tenderloin|wagyu|beef|burger|chop)\b/.test(name)) return steakImg
   if (/\b(pizza|margherita|pepperoni)\b/.test(name)) return pizzaImg
   if (/\b(pasta|tagliatelle|spaghetti|gnocchi|risotto|fettuccine|penne|noodle)\b/.test(`${name} ${category}`)) return pastaImg
