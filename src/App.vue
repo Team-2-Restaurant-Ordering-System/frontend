@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { UtensilsCrossed, ShieldCheck, ShoppingBag, Receipt, LogIn, LogOut, UserPlus } from '@lucide/vue'
+import { ShieldCheck, ShoppingBag, Receipt, LogIn, LogOut, UserPlus } from '@lucide/vue'
+import BrandLogo from './components/BrandLogo.vue'
 
 const route = useRoute()
 const router = useRouter()
@@ -35,14 +36,8 @@ const activeClass = '!bg-emerald-50 !text-emerald-800'
     <header v-if="showHeader" class="sticky top-0 z-30 border-b border-slate-200/80 bg-white/90 backdrop-blur-md shadow-xs">
       <div class="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 py-3 sm:px-6">
         <!-- Brand Logo -->
-        <router-link to="/home" class="flex items-center gap-2.5 transition hover:opacity-90">
-          <div class="grid size-9 place-items-center rounded-xl bg-emerald-800 text-white shadow-xs">
-            <UtensilsCrossed :size="19" />
-          </div>
-          <div>
-            <span class="block text-base font-bold tracking-tight text-slate-900 leading-tight">SavoryTable</span>
-            <span class="block text-[10px] font-semibold uppercase tracking-widest text-emerald-700">Digital Ordering</span>
-          </div>
+        <router-link to="/home" class="flex items-center transition hover:opacity-90">
+          <BrandLogo subtitle="Digital Ordering" />
         </router-link>
 
         <!-- Current Seating Pill -->

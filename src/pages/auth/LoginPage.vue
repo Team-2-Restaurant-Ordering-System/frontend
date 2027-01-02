@@ -51,7 +51,7 @@ async function submit() {
 <template>
   <AuthLayout
     badge="Staff & Admin Portal"
-    heading="Welcome back to RestaurantOS"
+    heading="Welcome back to Tifto"
     description="Sign in with your staff account to manage tables, kitchen tickets, payments, or operations."
     :steps="['Enter your work email', 'Verify your password', 'Open your role workspace']"
   >

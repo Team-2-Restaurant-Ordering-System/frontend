@@ -1,5 +1,6 @@
 <script setup>
-import { ArrowLeft, ChefHat, Sparkles, UtensilsCrossed } from '@lucide/vue'
+import { ArrowLeft, ChefHat, Sparkles } from '@lucide/vue'
+import BrandLogo from '../BrandLogo.vue'
 import steakHeroImg from '../../assets/menu/steak.png'
 import pastaHeroImg from '../../assets/menu/pasta.png'
 import saladHeroImg from '../../assets/menu/salad.png'
@@ -23,14 +24,8 @@ defineProps({
 
         <!-- Top Header -->
         <div class="relative z-10 flex items-center justify-between">
-          <router-link to="/home" class="flex items-center gap-2.5">
-            <div class="grid size-9 place-items-center rounded-xl bg-[#F2C94C] text-[#1D4D3E] shadow-sm">
-              <UtensilsCrossed :size="18" />
-            </div>
-            <div class="leading-tight">
-              <span class="block font-display text-base font-extrabold tracking-tight text-white">RestaurantOS</span>
-              <span class="block text-[10px] font-semibold uppercase tracking-wider text-[#F2C94C]">Operations Suite</span>
-            </div>
+          <router-link to="/home" class="flex items-center">
+            <BrandLogo tone="dark" subtitle="Operations Suite" />
           </router-link>
 
           <span class="rounded-full border border-[#F2C94C]/35 bg-[#F2C94C]/15 px-3 py-1 text-[11px] font-bold text-[#F2C94C]">
@@ -111,15 +106,15 @@ defineProps({
             <ArrowLeft :size="14" />
             Customer Menu
           </router-link>
-          <span class="inline-flex items-center gap-1.5 font-display text-xs font-extrabold text-[#1D4D3E] md:hidden">
-            <UtensilsCrossed :size="13" /> RestaurantOS
-          </span>
+          <router-link to="/home" class="inline-flex items-center md:hidden">
+            <BrandLogo compact />
+          </router-link>
         </div>
 
         <!-- Mobile Culinary Banner -->
         <div class="mt-4 flex items-center gap-3 rounded-2xl bg-[#1D4D3E] p-3 text-[#FAF7EE] md:hidden">
           <div class="grid size-12 shrink-0 place-items-center rounded-xl bg-[#F2C94C] p-1">
-            <img :src="steakHeroImg" alt="RestaurantOS dish" class="size-10 object-contain" />
+            <img :src="steakHeroImg" alt="Tifto signature dish" class="size-10 object-contain" />
           </div>
           <div class="min-w-0 flex-1">
             <p class="font-display text-xs font-bold text-[#F2C94C]">{{ badge }}</p>
@@ -132,7 +127,7 @@ defineProps({
         </div>
 
         <p class="text-center text-[11px] font-medium text-[#6B7A72]">
-          RestaurantOS · Floor, Kitchen, Cashier &amp; Admin Portal
+          Tifto · Floor, Kitchen, Cashier &amp; Admin Portal
         </p>
       </section>
     </div>

@@ -13,10 +13,10 @@ import {
   Menu,
   ReceiptText,
   Settings,
-  UtensilsCrossed,
   X,
 } from '@lucide/vue'
 import Notifications from '../../pages/admin/Dashbord/Notifications.vue'
+import BrandLogo from '../BrandLogo.vue'
 import { useAuth } from '../../composables/useAuth'
 import { getServicePeriodLabel } from '../../utils/servicePeriod'
 
@@ -74,15 +74,9 @@ async function handleLogout() {
   <div class="min-h-screen bg-[#EFEAD8] font-sans text-[#1D3B30] antialiased">
     <!-- Desktop Sidebar -->
     <aside class="fixed inset-y-0 left-0 z-40 hidden w-[232px] flex-col border-r border-[#DFD7C1] bg-[#FAF7EE] lg:flex">
-      <div class="flex h-16 items-center gap-2.5 border-b border-[#E8E1CC] px-4">
-        <div class="grid size-9 place-items-center rounded-xl bg-[#1D4D3E] text-[#F2C94C] shadow-sm">
-          <UtensilsCrossed :size="18" />
-        </div>
-        <div class="min-w-0">
-          <p class="truncate font-display text-sm font-extrabold leading-tight text-[#1D4D3E]">RestaurantOS</p>
-          <p class="text-[10px] font-semibold uppercase tracking-wider text-[#6B7A72]">Waiter Portal</p>
-        </div>
-        <span class="ml-auto rounded-md bg-[#F2C94C]/35 px-1.5 py-0.5 text-[10px] font-bold text-[#1D4D3E]">v2.4</span>
+      <div class="flex h-16 items-center gap-2 border-b border-[#E8E1CC] px-4">
+        <BrandLogo compact subtitle="Waiter" />
+        <span class="ml-auto shrink-0 rounded-md bg-[#F2C94C]/35 px-1.5 py-0.5 text-[10px] font-bold text-[#1D4D3E]">v2.4</span>
       </div>
 
       <nav class="scrollbar-none flex-1 overflow-y-auto px-3 py-4" aria-label="Waiter navigation">
@@ -155,12 +149,7 @@ async function handleLogout() {
     <div v-if="mobileOpen" class="fixed inset-0 z-40 bg-slate-950/40 lg:hidden" @click="mobileOpen = false"></div>
     <aside v-if="mobileOpen" class="fixed inset-y-0 left-0 z-50 flex w-60 flex-col border-r border-[#DFD7C1] bg-[#FAF7EE] p-3 lg:hidden">
       <div class="mb-4 flex items-center justify-between border-b border-[#E8E1CC] px-2 pb-3">
-        <div class="flex items-center gap-2">
-          <div class="grid size-8 place-items-center rounded-lg bg-[#1D4D3E] text-[#F2C94C]">
-            <UtensilsCrossed :size="15" />
-          </div>
-          <p class="font-display text-sm font-extrabold text-[#1D4D3E]">RestaurantOS</p>
-        </div>
+        <BrandLogo compact />
         <button type="button" aria-label="Close navigation" class="grid size-8 place-items-center rounded-lg text-slate-500 hover:bg-slate-100" @click="mobileOpen = false">
           <X :size="16" />
         </button>

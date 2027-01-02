@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useAuth } from '../../composables/useAuth'
 import Notifications from '../../pages/admin/Dashbord/Notifications.vue'
+import BrandLogo from '../BrandLogo.vue'
 import { getServicePeriodLabel } from '../../utils/servicePeriod'
 import {
   Armchair,
@@ -165,14 +166,8 @@ function isActive(item) {
           <Menu v-else :size="18" />
         </button>
 
-        <router-link to="/admin" class="flex items-center gap-2.5">
-          <div class="grid size-9 place-items-center rounded-xl bg-[#1D4D3E] text-[#F2C94C] shadow-sm">
-            <UtensilsCrossed :size="18" />
-          </div>
-          <div class="leading-tight">
-            <span class="block font-display text-base font-extrabold tracking-tight text-[#1D4D3E]">RestaurantOS</span>
-            <span class="block text-[11px] font-semibold uppercase tracking-wider text-[#5A6B62]">Admin Operations</span>
-          </div>
+        <router-link to="/admin" class="flex items-center">
+          <BrandLogo compact subtitle="Admin Operations" />
         </router-link>
 
         <span class="ml-2 hidden rounded-full bg-[#F2C94C]/35 px-2.5 py-0.5 text-xs font-bold text-[#1D4D3E] lg:inline-block">

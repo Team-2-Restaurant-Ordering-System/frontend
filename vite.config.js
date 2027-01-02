@@ -9,6 +9,9 @@ export default defineConfig(({ mode }) => {
 
   return {
     plugins: [vue(), tailwindcss()],
+    build: {
+      sourcemap: false,
+    },
     server: {
       host: true,
       proxy: {

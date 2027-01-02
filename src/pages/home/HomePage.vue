@@ -45,6 +45,7 @@ import {
   SEEDED_QR_TABLES,
   normalizeTableLabel,
 } from '../../utils/qrCode.js'
+import BrandLogo from '../../components/BrandLogo.vue'
 
 const LAST_ORDER_KEY = 'ros.qr.lastOrder'
 const CART_STORAGE_KEY = 'ros.qr.cart'
@@ -566,16 +567,10 @@ function scrollToTop() {
         <div class="flex min-w-0 items-center gap-3">
           <button
             type="button"
-            class="flex items-center gap-2.5 text-left focus:outline-none"
+            class="flex items-center text-left focus:outline-none"
             @click="activeTab = 'menu'; favoritesOnly = false"
           >
-            <div class="grid size-9 shrink-0 place-items-center rounded-xl bg-[#1D4D3E] text-[#F2C94C] shadow-sm">
-              <UtensilsCrossed :size="17" />
-            </div>
-            <div class="hidden sm:block">
-              <p class="font-display text-sm font-extrabold tracking-tight text-[#1D4D3E] leading-none">SavoryTable</p>
-              <p class="mt-0.5 text-[10px] font-semibold uppercase tracking-widest text-[#5A6B62]">Digital Dining</p>
-            </div>
+            <BrandLogo compact subtitle="Digital Dining" />
           </button>
 
           <div
@@ -1178,15 +1173,7 @@ function scrollToTop() {
         <div class="grid gap-8 sm:grid-cols-2 lg:grid-cols-4">
           <!-- Brand & Active Table Summary -->
           <div class="sm:col-span-2">
-            <div class="flex items-center gap-2.5">
-              <div class="grid size-9 place-items-center rounded-xl bg-[#F2C94C] text-[#1D4D3E] shadow-sm">
-                <UtensilsCrossed :size="17" />
-              </div>
-              <div>
-                <p class="font-display text-sm font-extrabold tracking-tight text-white">SavoryTable</p>
-                <p class="text-[10px] font-semibold uppercase tracking-widest text-[#F2C94C]">Digital Table Ordering</p>
-              </div>
-            </div>
+            <BrandLogo tone="dark" subtitle="Digital Table Ordering" />
             <p class="mt-3 max-w-md text-xs leading-relaxed text-[#EFEAD8]/80">
               Browse freshly prepared dishes, customize sauces and kitchen notes, and send orders directly to your dining table pass.
             </p>
@@ -1269,7 +1256,7 @@ function scrollToTop() {
         </div>
 
         <div class="mt-8 flex flex-col items-start justify-between gap-3 border-t border-white/15 pt-5 text-[11px] text-[#EFEAD8]/75 sm:flex-row sm:items-center">
-          <p>&copy; {{ currentYear }} SavoryTable · Contactless QR Dine-In</p>
+          <p>&copy; {{ currentYear }} Tifto · Contactless QR Dine-In</p>
           <button
             type="button"
             class="inline-flex items-center gap-1 rounded-full bg-[#F2C94C] px-3.5 py-1 text-[11px] font-bold text-[#1D4D3E] transition hover:bg-[#eab92e]"
